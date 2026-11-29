@@ -9,6 +9,7 @@ import android.graphics.Bitmap;
 import android.net.Uri;
 import android.os.Environment;
 import android.provider.MediaStore;
+import android.provider.Settings;
 import android.os.Bundle;
 import android.webkit.GeolocationPermissions;
 import android.webkit.PermissionRequest;
@@ -191,7 +192,8 @@ public final class MainActivity extends FragmentActivity {
                 + "const send=(action,extra={})=>b.postMessage(JSON.stringify({action,...extra}));"
                 + "window.sfnNative={isAvailable:()=>available,isEnrolled:()=>enrolled,"
                 + "setTextZoom:percent=>send('setTextZoom',{percent}),setup:key=>send('setup',{key}),"
-                + "unlock:()=>send('unlock'),savePdf:(base64,filename)=>send('savePdf',{base64,filename})};"
+                + "unlock:()=>send('unlock'),savePdf:(base64,filename)=>send('savePdf',{base64,filename}),"
+                + "openBluetoothSettings:()=>{send('openBluetoothSettings');return true}};"
                 + "b.onmessage=e=>{try{const m=JSON.parse(e.data);if(m.action==='status'){available=!!m.available;enrolled=!!m.enrolled;"
                 + "window.dispatchEvent(new Event('sfn:native-ready'));}else if(m.action==='pdf')window.sfnPdfSaved&&window.sfnPdfSaved(m.filename,m.error);"
                 + "else if(m.action==='biometric')window.sfnNativeBiometricResult&&window.sfnNativeBiometricResult(m.name,m.ok,m.value);}catch(_){}};"
@@ -220,6 +222,12 @@ public final class MainActivity extends FragmentActivity {
                 case "setup": nativeActions.setup(request.optString("key")); break;
                 case "unlock": nativeActions.unlock(); break;
                 case "savePdf": nativeActions.savePdf(request.optString("base64"), request.optString("filename")); break;
+                case "openBluetoothSettings":
+                    runOnUiThread(() -> {
+                        try { startActivity(new Intent(Settings.ACTION_BLUETOOTH_SETTINGS)); }
+                        catch (Exception ignored) { startActivity(new Intent(Settings.ACTION_SETTINGS)); }
+                    });
+                    break;
                 default: break;
             }
         } catch (Exception ignored) { }
