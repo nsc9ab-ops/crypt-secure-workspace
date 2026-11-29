@@ -375,9 +375,9 @@
 
   const focusNavigationStyle = document.createElement('style');
   focusNavigationStyle.textContent = `
-    @media(max-width:760px){body.sfn-focus-view:not(.sfn-nav-open) { padding-bottom: 115px !important; }}
     body.sfn-focus-view:not(.sfn-nav-open) #rail,
-    body.sfn-focus-view:not(.sfn-nav-open) .sidepanel { display: none !important; }
+    body.sfn-focus-view:not(.sfn-nav-open) .sidepanel,
+    body.sfn-focus-view:not(.sfn-nav-open) .sfn-bottom-nav { display: none !important; }
     body.sfn-focus-view:not(.sfn-nav-open) .shell { grid-template-columns: minmax(0, 1fr) !important; }
     .sfn-nav-reveal { position: fixed; z-index: 10000; right: 14px; bottom: max(14px, env(safe-area-inset-bottom)); width: 42px; height: 42px; display: grid; place-items: center; border: 1px solid #377c70; border-radius: 50%; background: #0c1d1c; color: #cffff0; box-shadow: 0 4px 18px #0008; font-size: 19px; cursor: pointer; }
     .sfn-nav-reveal[hidden] { display: none !important; }
@@ -402,7 +402,7 @@
     const focused = state.view !== 'home';
     document.body.classList.toggle('sfn-focus-view', focused);
     document.body.classList.remove('sfn-nav-open');
-    navRevealButton.hidden = !focused || window.matchMedia('(max-width:760px)').matches;
+    navRevealButton.hidden = !focused;
     navRevealButton.setAttribute('aria-expanded', 'false');
     navRevealButton.setAttribute('aria-label', 'Show navigation');
     navRevealButton.title = 'Show navigation';

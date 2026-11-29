@@ -1,4 +1,4 @@
-const CACHE_NAME = 'sfn-shell-v70';
+const CACHE_NAME = 'sfn-shell-v71';
 const APP_FILES = [
   './',
   './index.html',
