@@ -386,6 +386,7 @@ async function submitMemberAuth(event){
         if(password!==document.querySelector('#memberPasswordConfirm')?.value)throw Error('The passwords do not match.');
         const credential=await sdk.createUserWithEmailAndPassword(firebaseAuth,email,password);
         await sdk.sendEmailVerification(credential.user,EMAIL_ACTION_SETTINGS);
+        try{localStorage.setItem('sfn-private-call-registered','1')}catch{}
         memberStatus='Account created. Check your email for a verification link, then return here.';
         await loadVerifiedUser(credential.user);
       }else{
@@ -400,6 +401,7 @@ async function submitMemberAuth(event){
       setStatus('Verifying your phone…');
       const credential=await phoneConfirmation.confirm(code);
       phoneConfirmation=null;phoneRecaptcha=null;
+      try{localStorage.setItem('sfn-private-call-registered','1')}catch{}
       await loadVerifiedUser(credential.user);
       return;
     }
