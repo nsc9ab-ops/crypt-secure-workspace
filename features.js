@@ -327,9 +327,15 @@
     if (state.view !== 'home' || !panel || panel.querySelector('.home-games')) return;
     const section = document.createElement('section');
     section.className = 'home-games';
-    section.innerHTML = '<div class="side-title">Games</div><div class="quickgrid">' +
+    section.innerHTML = '<div class="side-title">Workspace · all games & holographic dashboard</div><div class="quickgrid">' +
       '<a class="quick" data-game-link="kenya-highway-pro" href="./games/kenya-highway-pro.html"><span class="quickglyph">🚛</span><strong>Kenya Highway PRO</strong><small>Realistic truck driving and tilt controls</small></a>' +
       '<a class="quick" data-game-link="nexus-v" href="./games/nexus-v-quantum-party-matrix.html"><span class="quickglyph">⚛</span><strong>NEXUS-V Party Matrix</strong><small>Quantum word and party game</small></a>' +
+      '<a class="quick" data-game-link="aurora-dash" href="./games/aurora-dash.html"><span class="quickglyph">🌌</span><strong>Aurora Dash</strong><small>Race the light stream and dodge star gates</small></a>' +
+      '<a class="quick" data-game-link="void-miner" href="./games/void-miner.html"><span class="quickglyph">⛏</span><strong>Void Miner</strong><small>Harvest crystals in the deep dark</small></a>' +
+      '<a class="quick" data-game-link="quantum-orbit" href="./games/quantum-orbit.html"><span class="quickglyph">◉</span><strong>Quantum Orbit</strong><small>Protect a planet from rogue particles</small></a>' +
+      '<a class="quick" data-game-link="neon-memory" href="./games/neon-memory.html"><span class="quickglyph">✦</span><strong>Neon Memory</strong><small>Decode a growing alien signal</small></a>' +
+      '<a class="quick" data-game-link="cyber-arcade-twin-system" href="./games/cyber-arcade-twin-system.html"><span class="quickglyph">🕹</span><strong>Neon Nexus Twin-System</strong><small>Cyber Serpent and Void Interceptor</small></a>' +
+      '<a class="quick" data-game-link="starship-holographic-hud" href="./games/starship-holographic-hud.html"><span class="quickglyph">✧</span><strong>Starship Holographic HUD</strong><small>Open the UEF Hyperion command dashboard</small></a>' +
       '<button class="quick" data-feature="arcade"><span class="quickglyph">✦</span><strong>Cyber Arcade</strong><small>Cyber Serpent and Void Interceptor</small></button>' +
       '</div>';
     panel.appendChild(section);
