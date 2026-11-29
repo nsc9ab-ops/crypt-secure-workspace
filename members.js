@@ -386,8 +386,8 @@ async function submitMemberAuth(event){
         if(password!==document.querySelector('#memberPasswordConfirm')?.value)throw Error('The passwords do not match.');
         const credential=await sdk.createUserWithEmailAndPassword(firebaseAuth,email,password);
         await sdk.sendEmailVerification(credential.user,EMAIL_ACTION_SETTINGS);
-        setStatus('Account created. Check your email for a verification link, then return here.');
-        appBridge.render();
+        memberStatus='Account created. Check your email for a verification link, then return here.';
+        await loadVerifiedUser(credential.user);
       }else{
         const credential=await sdk.signInWithEmailAndPassword(firebaseAuth,email,password);
         await loadVerifiedUser(credential.user);
