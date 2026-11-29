@@ -1,4 +1,4 @@
-const CACHE_NAME = 'sfn-shell-v68';
+const CACHE_NAME = 'sfn-shell-v69';
 const APP_FILES = [
   './',
   './index.html',
@@ -14,6 +14,12 @@ const APP_FILES = [
   './games/kenya-highway-pro.css',
   './games/kenya-highway-pro.js',
   './games/nexus-v-quantum-party-matrix.html',
+  './games/aurora-dash.html',
+  './games/void-miner.html',
+  './games/quantum-orbit.html',
+  './games/neon-memory.html',
+  './games/four-games.css',
+  './games/four-games.js',
   './games/neon-nexus.css',
   './assets/member-motion.css',
   './assets/google-g.svg',
