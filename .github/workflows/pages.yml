@@ -30,7 +30,7 @@ jobs:
         with:
           packages: 'platforms;android-36 build-tools;36.0.0'
       - name: Set up Gradle
-        uses: gradle/actions/setup-gradle@v4
+        uses: gradle/actions/setup-gradle@v6
         with:
           gradle-version: '8.11.1'
       - name: Build C++ vehicle physics for WebAssembly
@@ -52,7 +52,7 @@ jobs:
       - name: Build Android APK
         run: ./android/build-apk.sh
       - name: Upload Android APK
-        uses: actions/upload-artifact@v4
+        uses: actions/upload-artifact@v6
         with:
           name: ScottFN-Android-apk-${{ github.run_number }}
           path: downloads/ScottFN.apk
