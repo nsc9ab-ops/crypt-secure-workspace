@@ -1,6 +1,6 @@
 /* Scott.F.N in-app keyboard, styled after a compact Android keyboard. */
 (() => {
-  const fieldIds = new Set(['accessPass','memberEmail','memberPassword','memberPasswordConfirm','memberPhone','memberCode','memberLookup']);
+  const fieldIds = new Set(['accessPass','memberEmail','memberPassword','memberPasswordConfirm','memberPhone','memberCode']);
   const numericIds = new Set(['memberCode']);
   const passwordIds = new Set(['accessPass','memberPassword','memberPasswordConfirm']);
   const state = { input: null, mode: 'text', panel: null, saved: null, shifted: false, symbols: false, handlingKey: false };
@@ -61,8 +61,8 @@
   function open(input) {
     if (state.input && state.input !== input) restore();
     state.input = input;
-    state.mode = numericIds.has(input.id) || input.type === 'tel' ? 'digits' : input.id === 'memberLookup' ? 'callsign' : passwordIds.has(input.id) ? 'password' : 'text';
-    state.shifted = state.mode === 'callsign';
+    state.mode = numericIds.has(input.id) || input.type === 'tel' ? 'digits' : passwordIds.has(input.id) ? 'password' : 'text';
+    state.shifted = false;
     state.symbols = false;
     capture(input);
     input.dataset.sfnKeyboardOpen = '1';
