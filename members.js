@@ -79,7 +79,8 @@ function setStatus(text, isError=false){
 function friendlyError(error){
   const code=error?.code||'';
   if(code.includes('operation-not-allowed')||String(error?.message||'').includes('OPERATION_NOT_ALLOWED'))return authMethod==='email'?'Email and password sign-in is disabled in Firebase. Enable the Email/Password provider in Authentication settings.':'Firebase is blocking SMS sign-in. In Authentication settings, enable Phone, allow your SMS region, add this site as an authorized domain, and link billing if Firebase requests it.';
-  if(code.includes('unauthorized-domain'))return 'Google sign-in is blocked because this site is not authorized in Firebase Authentication. Add nsc9ab-ops.github.io to the authorized domains list.';
+  if(code.includes('unauthorized-continue-uri'))return 'Firebase rejected the email verification link because this site is not authorized. In Firebase Console → Authentication → Settings → Authorized domains, add nsc9ab-ops.github.io, save, then resend the verification email.';
+  if(code.includes('unauthorized-domain'))return 'Firebase blocked sign-in because this site is not authorized. In Firebase Console → Authentication → Settings → Authorized domains, add nsc9ab-ops.github.io and save.';
   if(code.includes('popup-blocked'))return 'Allow pop-ups for this site to finish Google sign-in, then try again.';
   if(code.includes('popup-closed-by-user')||code.includes('cancelled-popup-request'))return 'Google sign-in was cancelled.';
   if(code.includes('configuration-not-found')||String(error?.message||'').includes('CONFIGURATION_NOT_FOUND'))return 'Firebase is blocking SMS sign-in. In Authentication settings, enable Phone, allow your SMS region, add this site as an authorized domain, and link billing if Firebase requests it.';
