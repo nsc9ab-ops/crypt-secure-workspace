@@ -1,4 +1,4 @@
-const CACHE_NAME = 'sfn-shell-v58';
+const CACHE_NAME = 'sfn-shell-v63';
 const APP_FILES = [
   './',
   './index.html',
@@ -16,6 +16,7 @@ const APP_FILES = [
   './games/nexus-v-quantum-party-matrix.html',
   './games/neon-nexus.css',
   './assets/member-motion.css',
+  './assets/google-g.svg',
   './app-icon.svg',
   './app-icon-64.png',
   './app-icon-180.png',

@@ -8,6 +8,96 @@
   views.pdfscan = 'PDF Scan';
   views.ringtones = 'Ringtones';
   views.arcade = 'Cyber Arcade';
+  views.notifications = 'Notifications & Bluetooth';
+  views.youtube = 'YouTube';
+
+  let youtubeVideoId = '';
+  let youtubeLink = '';
+  function parseYouTubeVideoId(value) {
+    const raw = String(value || '').trim();
+    if (/^[\w-]{11}$/.test(raw)) return raw;
+    try {
+      const url = new URL(raw);
+      const host = url.hostname.replace(/^www\./, '').replace(/^m\./, '').toLowerCase();
+      if (host === 'youtu.be') return url.pathname.split('/').filter(Boolean)[0] || '';
+      if (!['youtube.com', 'music.youtube.com', 'youtube-nocookie.com'].includes(host)) return '';
+      const parts = url.pathname.split('/').filter(Boolean);
+      if (url.pathname === '/watch') return url.searchParams.get('v') || '';
+      if (['embed', 'shorts', 'live', 'v'].includes(parts[0])) return parts[1] || '';
+    } catch {}
+    return '';
+  }
+  function youtubeView() {
+    const player = youtubeVideoId ? '<div class="sfn-youtube-player"><iframe src="https://www.youtube.com/embed/'+encodeURIComponent(youtubeVideoId)+'?rel=0" title="YouTube video player" referrerpolicy="strict-origin-when-cross-origin" allow="accelerometer; autoplay; clipboard-write; encrypted-media; gyroscope; picture-in-picture; web-share" allowfullscreen></iframe></div>' : '<div class="sfn-youtube-placeholder">Paste a YouTube video link above to play it here.</div>';
+    return '<div class="pagehead"><div><div class="eyebrow">VIDEO PLAYER</div><h1>YouTube</h1><p>Play videos using YouTube’s official embedded player.</p></div></div><section class="card sfn-youtube-card"><form id="sfnYouTubeForm" class="sfn-youtube-form"><label for="sfnYouTubeUrl">YouTube video link or ID</label><div><input id="sfnYouTubeUrl" type="text" inputmode="url" value="'+esc(youtubeLink)+'" placeholder="https://www.youtube.com/watch?v=…" autocomplete="url" required><button class="btn primary" type="submit">Play</button></div><p id="sfnYouTubeStatus" class="hint" role="status">Use YouTube’s player controls for playback and any downloads offered by YouTube.</p></form>'+player+'<p class="hint sfn-youtube-note">YouTube playback and ads are provided by YouTube. This app does not block ads or copy videos or music to device storage. Use YouTube’s own offline feature when available, or import media files you own through the app’s Files area.</p><p class="hint">The embedded player sends playback data to YouTube. Playing a video means you agree to the <a href="https://www.youtube.com/t/terms" target="_blank" rel="noopener">YouTube Terms of Service</a> and acknowledge the <a href="https://policies.google.com/privacy" target="_blank" rel="noopener">Google Privacy Policy</a>.</p></section>';
+  }
+
+  const bluetoothServiceUuid = '7c8d0001-6c3f-4c3a-9b7a-53464e4e0001';
+  const bluetoothCharacteristicUuid = '7c8d0002-6c3f-4c3a-9b7a-53464e4e0001';
+  let bluetoothDevice = null;
+  let bluetoothCharacteristic = null;
+  let bluetoothMessages = [];
+
+  function readNotifications() {
+    try { return JSON.parse(localStorage.getItem('sfn-notifications-v1') || '[]').slice(0, 50); } catch { return []; }
+  }
+  function saveNotifications(items) {
+    try { localStorage.setItem('sfn-notifications-v1', JSON.stringify(items.slice(0, 50))); } catch {}
+  }
+  function addNotification(title, body, kind = 'message') {
+    const item = {id: `${Date.now()}-${Math.random().toString(36).slice(2, 7)}`, title, body, kind, time: new Date().toISOString(), read: false};
+    const items = readNotifications(); items.unshift(item); saveNotifications(items);
+    document.querySelector('.notification-icon')?.classList.add('has-update');
+  }
+  window.addEventListener('sfn:notification', event => {
+    const item = event.detail || {};
+    addNotification(item.title || 'Scott.F.N update', item.body || 'You have a new update.', item.kind || 'message');
+  });
+  function notificationView() {
+    const items = readNotifications();
+    return '<div class="pagehead"><div><div class="eyebrow">SCOTT.F.N INBOX</div><h1>Notifications</h1><p>Messages, connection requests, and nearby Bluetooth chat.</p></div><button class="btn" data-notification="clear">Clear all</button></div>' +
+      '<div class="sfn-notification-tabs" role="tablist"><button class="sfn-notification-tab active" type="button" data-notification-tab="messages">Messages <span>'+items.filter(x=>x.kind!=='bluetooth'&&!x.read).length+'</span></button><button class="sfn-notification-tab" type="button" data-notification-tab="bluetooth">Bluetooth chat</button></div>' +
+      '<section class="sfn-notification-panel" data-notification-panel="messages"><div class="card"><div class="cardhead"><h2>Recent activity</h2><span class="tag">LIVE INBOX</span></div>' + (items.length ? items.map(item => '<article class="sfn-notification-row '+(item.read?'':'unread')+'"><span class="sfn-notification-icon">'+(item.kind==='call'?'☎':'✉')+'</span><div><strong>'+esc(item.title)+'</strong><p>'+esc(item.body)+'</p><small>'+esc(new Date(item.time).toLocaleString())+'</small></div></article>').join('') : '<div class="empty">No messages yet. New member messages and calls will appear here.</div>') + '</div></section>' +
+      '<section class="sfn-notification-panel" data-notification-panel="bluetooth" hidden><div class="card sfn-bluetooth-card"><div class="cardhead"><h2>Bluetooth chat</h2><span class="tag" id="sfnBluetoothState">NOT CONNECTED</span></div><p class="hint">Connect to a nearby device exposing the Scott.F.N Bluetooth chat service. Messages use a local Bluetooth link and are not sent through Firebase.</p><div class="button-row"><button class="btn primary" data-bluetooth="connect">⌁ Connect nearby device</button><button class="btn" data-bluetooth="disconnect" disabled>Disconnect</button></div><div id="sfnBluetoothPeer" class="sfn-bluetooth-peer">No Bluetooth device connected.</div><div id="sfnBluetoothMessages" class="chatmessages sfn-bluetooth-messages"><div class="chatwelcome">Connect a nearby compatible Scott.F.N device to start chatting.</div></div><form class="composer" id="sfnBluetoothForm"><textarea id="sfnBluetoothInput" maxlength="1000" placeholder="Write a Bluetooth message…" required></textarea><button class="btn primary" type="submit">Send ↗</button></form><p id="sfnBluetoothStatus" class="hint" role="status">Bluetooth access is requested only after you tap Connect.</p></div></section>';
+  }
+  function bluetoothRenderMessages() {
+    const box = document.querySelector('#sfnBluetoothMessages'); if (!box) return;
+    box.innerHTML = bluetoothMessages.length ? bluetoothMessages.map(item => '<div class="bubble '+(item.own?'mine':'')+'">'+esc(item.text)+'<time>'+esc(new Date(item.time).toLocaleTimeString())+'</time></div>').join('') : '<div class="chatwelcome">No Bluetooth messages yet.</div>';
+    box.scrollTop = box.scrollHeight;
+  }
+  async function connectBluetooth() {
+    if (!navigator.bluetooth?.requestDevice) throw Error('Bluetooth chat is not available in this WebView. Use Chrome on Android or the Firebase chat in Members.');
+    const device = await navigator.bluetooth.requestDevice({filters:[{services:[bluetoothServiceUuid]}], optionalServices:[bluetoothServiceUuid]});
+    bluetoothDevice = device; device.addEventListener('gattserverdisconnected', disconnectBluetooth);
+    const server = await device.gatt.connect();
+    const service = await server.getPrimaryService(bluetoothServiceUuid);
+    bluetoothCharacteristic = await service.getCharacteristic(bluetoothCharacteristicUuid);
+    await bluetoothCharacteristic.startNotifications();
+    bluetoothCharacteristic.addEventListener('characteristicvaluechanged', event => {
+      const text = new TextDecoder().decode(event.target.value).slice(0, 1000); if (!text) return;
+      bluetoothMessages.push({text, own:false, time:Date.now()}); bluetoothRenderMessages(); addNotification('Bluetooth message', text, 'bluetooth');
+    });
+    document.querySelector('#sfnBluetoothState')?.replaceChildren(document.createTextNode('CONNECTED'));
+    const peer = document.querySelector('#sfnBluetoothPeer'); if (peer) peer.textContent = device.name || 'Nearby Scott.F.N device';
+    document.querySelector('[data-bluetooth="disconnect"]')?.removeAttribute('disabled');
+    document.querySelector('#sfnBluetoothStatus')?.replaceChildren(document.createTextNode('Connected over Bluetooth.'));
+  }
+  function disconnectBluetooth() {
+    try { if (bluetoothDevice?.gatt?.connected) bluetoothDevice.gatt.disconnect(); } catch {}
+    bluetoothCharacteristic = null; bluetoothDevice = null;
+    document.querySelector('#sfnBluetoothState')?.replaceChildren(document.createTextNode('NOT CONNECTED'));
+    const peer = document.querySelector('#sfnBluetoothPeer'); if (peer) peer.textContent = 'No Bluetooth device connected.';
+    document.querySelector('[data-bluetooth="disconnect"]')?.setAttribute('disabled', '');
+    document.querySelector('#sfnBluetoothStatus')?.replaceChildren(document.createTextNode('Bluetooth disconnected.'));
+  }
+  async function sendBluetoothMessage() {
+    const input = document.querySelector('#sfnBluetoothInput'), text = input?.value.trim(); if (!text) return;
+    if (!bluetoothCharacteristic) throw Error('Connect a nearby Bluetooth device first.');
+    const payload = new TextEncoder().encode(text);
+    if (bluetoothCharacteristic.writeValueWithResponse) await bluetoothCharacteristic.writeValueWithResponse(payload);
+    else await bluetoothCharacteristic.writeValue(payload);
+    bluetoothMessages.push({text, own:true, time:Date.now()}); input.value = ''; bluetoothRenderMessages();
+  }
 
   const nav = document.querySelector('#sfnBottomNav');
   // Keep the bottom bar focused on core navigation. Tools and games live in
@@ -131,6 +221,14 @@
     rail.insertBefore(button, rail.querySelector('[data-view="appearance"]') || null);
   }
 
+  if (rail && !rail.querySelector('[data-view="youtube"]')) {
+    const button = document.createElement('button');
+    button.className = 'navbtn'; button.dataset.action = 'navigate'; button.dataset.view = 'youtube';
+    button.title = 'YouTube'; button.setAttribute('aria-label', 'YouTube');
+    button.innerHTML = '<span class="glyph">▶</span>';
+    rail.insertBefore(button, rail.querySelector('[data-view="appearance"]') || null);
+  }
+
   function installArcadeBottomNav() {
     if (!nav || nav.querySelector('[data-page="arcade"]')) return;
     const button = document.createElement('button');
@@ -142,6 +240,28 @@
     button.addEventListener('click', () => window.dispatchEvent(new CustomEvent('sfn:navigate', {detail:{page:'arcade'}})));
   }
   installArcadeBottomNav();
+
+  function installNotificationBottomNav() {
+    if (!nav || nav.querySelector('[data-page="notifications"]')) return;
+    const button = document.createElement('button');
+    button.className = 'sfn-nav-item'; button.dataset.page = 'notifications'; button.type = 'button';
+    button.setAttribute('aria-label', 'Notifications and Bluetooth chat');
+    button.innerHTML = '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M18 9a6 6 0 0 0-12 0c0 7-3 7-3 9h18c0-2-3-7-3-9"></path><path d="M10 21h4"></path></svg><span>Alerts</span>';
+    nav.querySelector('[data-page="home"]')?.after(button);
+    button.addEventListener('click', () => window.dispatchEvent(new CustomEvent('sfn:navigate', {detail:{page:'notifications'}})));
+  }
+  installNotificationBottomNav();
+
+  function installYouTubeBottomNav() {
+    if (!nav || nav.querySelector('[data-page="youtube"]')) return;
+    const button = document.createElement('button');
+    button.className = 'sfn-nav-item'; button.dataset.page = 'youtube'; button.type = 'button';
+    button.setAttribute('aria-label', 'YouTube');
+    button.innerHTML = '<svg viewBox="0 0 24 24" aria-hidden="true"><rect x="2.5" y="5" width="19" height="14" rx="4"></rect><path d="m10 9 5 3-5 3z"></path></svg><span>YouTube</span>';
+    nav.querySelector('[data-page="notifications"]')?.after(button);
+    button.addEventListener('click', () => window.dispatchEvent(new CustomEvent('sfn:navigate', {detail:{page:'youtube'}})));
+  }
+  installYouTubeBottomNav();
 
   function addHomeShortcut() {
     const grid = document.querySelector('.home-quickgrid');
@@ -191,13 +311,62 @@
     if (state.view === 'pdfscan') { document.querySelector('#panel').innerHTML = pdfScanView(); renderPageList(); }
     if (state.view === 'ringtones') document.querySelector('#panel').innerHTML = ringtoneView();
     if (state.view === 'arcade') document.querySelector('#panel').innerHTML = arcadeView();
+    if (state.view === 'notifications') document.querySelector('#panel').innerHTML = notificationView();
+    if (state.view === 'youtube') document.querySelector('#panel').innerHTML = youtubeView();
     if (state.view === 'home') addHomeShortcut();
     addHomeGames();
     addWorkspaceTools();
     document.querySelectorAll('.home-quickgrid [data-game-link]').forEach(item => item.remove());
     installArcadeBottomNav();
+    installNotificationBottomNav();
+    installYouTubeBottomNav();
     updateBottomNav();
+    if (state.view === 'notifications') bluetoothRenderMessages();
   };
+
+  const focusNavigationStyle = document.createElement('style');
+  focusNavigationStyle.textContent = `
+    body.sfn-focus-view:not(.sfn-nav-open) { padding-bottom: 0 !important; }
+    body.sfn-focus-view:not(.sfn-nav-open) .sfn-bottom-nav,
+    body.sfn-focus-view:not(.sfn-nav-open) #rail,
+    body.sfn-focus-view:not(.sfn-nav-open) .sidepanel { display: none !important; }
+    body.sfn-focus-view:not(.sfn-nav-open) .shell { grid-template-columns: minmax(0, 1fr) !important; }
+    .sfn-nav-reveal { position: fixed; z-index: 10000; right: 14px; bottom: max(14px, env(safe-area-inset-bottom)); width: 42px; height: 42px; display: grid; place-items: center; border: 1px solid #377c70; border-radius: 50%; background: #0c1d1c; color: #cffff0; box-shadow: 0 4px 18px #0008; font-size: 19px; cursor: pointer; }
+    .sfn-nav-reveal[hidden] { display: none !important; }
+    @media (min-width: 761px) { .sfn-nav-reveal { right: 20px; bottom: 20px; } }
+  `;
+  document.head.append(focusNavigationStyle);
+  const navigationSizeStyle = document.createElement('style');
+  navigationSizeStyle.textContent = '.sfn-bottom-nav{height:100px;padding:8px 10px;gap:6px;overflow-x:auto;justify-content:flex-start;scrollbar-width:none}.sfn-bottom-nav::-webkit-scrollbar{display:none}.sfn-nav-item{flex:0 0 clamp(68px,15vw,112px);min-height:82px;padding:10px 8px;gap:8px;font-size:11px;font-weight:700;letter-spacing:.02em}.sfn-nav-item svg{width:30px;height:30px;stroke-width:1.8}.sfn-nav-item span{white-space:nowrap}.sfn-nav-item.active{transform:translateY(-2px);box-shadow:0 0 22px #35f6ae33,inset 0 0 18px #35f6ae13}.sfn-notification-tabs{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px;margin:0 0 14px;padding:8px;border:1px solid #2e5f50;border-radius:18px;background:#091b19}.sfn-notification-tab{min-height:54px;border:1px solid transparent;border-radius:13px;background:transparent;color:#9ab9af;font-weight:800;cursor:pointer}.sfn-notification-tab.active{background:#123c30;border-color:#59eeb8;color:#eafff5}.sfn-notification-tab span{display:inline-grid;place-items:center;min-width:23px;height:23px;margin-left:5px;border-radius:99px;background:#e4b95a;color:#172116;font-size:10px}.sfn-notification-row{display:flex;gap:12px;padding:14px 0;border-bottom:1px solid #1b3635}.sfn-notification-row:last-child{border-bottom:0}.sfn-notification-row.unread{background:#0e2c25;border-radius:12px;padding:14px}.sfn-notification-icon{width:42px;height:42px;display:grid;place-items:center;flex:none;border:1px solid #358365;border-radius:14px;background:#10352a;color:#75f3c0;font-size:20px}.sfn-notification-row strong,.sfn-notification-row p,.sfn-notification-row small{display:block}.sfn-notification-row p{margin:5px 0;color:#a8bfba;font-size:11px;line-height:1.45}.sfn-notification-row small{color:#75928e;font:9px var(--mono)}.sfn-bluetooth-card{min-height:520px}.sfn-bluetooth-peer{margin:14px 0;padding:11px;border:1px solid #2d584b;border-radius:11px;color:#9fe9c6;font:10px var(--mono);background:#0b211b}.sfn-bluetooth-messages{min-height:260px;height:clamp(260px,48vh,520px)}@media(max-width:760px){.sfn-bottom-nav{left:8px;right:8px;height:94px;border-radius:27px}.sfn-nav-item{flex-basis:70px;min-height:76px;font-size:10px}.sfn-nav-item svg{width:27px;height:27px}.sfn-notification-tabs{gap:6px}.sfn-notification-tab{min-height:50px;font-size:11px}.sfn-bluetooth-card{padding:14px}.sfn-bluetooth-messages{height:42vh}}@media(max-width:380px){.sfn-bottom-nav{height:88px;padding:5px}.sfn-nav-item{flex-basis:64px;min-height:72px;padding:7px 4px}.sfn-nav-item svg{width:24px;height:24px}}';
+  document.head.append(navigationSizeStyle);
+  const youtubeStyle = document.createElement('style');
+  youtubeStyle.textContent = '.sfn-youtube-card{padding:clamp(14px,3vw,24px)}.sfn-youtube-form{display:grid;gap:8px;margin-bottom:16px}.sfn-youtube-form>label{font-weight:800;font-size:13px}.sfn-youtube-form>div{display:flex;gap:9px;min-width:0}.sfn-youtube-form input{flex:1;min-width:0;min-height:46px;padding:10px 13px;border:1px solid #31504a;border-radius:11px;background:#091816;color:var(--text)}.sfn-youtube-form .btn{min-width:82px;font-size:12px}.sfn-youtube-player{position:relative;width:100%;min-height:200px;aspect-ratio:16/9;overflow:hidden;border:1px solid #285447;border-radius:16px;background:#030706;box-shadow:0 12px 30px #0005}.sfn-youtube-player iframe{position:absolute;inset:0;width:100%;height:100%;border:0}.sfn-youtube-placeholder{display:grid;place-items:center;min-height:clamp(220px,55vw,440px);padding:22px;text-align:center;border:1px dashed #315a4b;border-radius:16px;background:#091713;color:#86a39a}.sfn-youtube-note{margin:15px 0 6px}.sfn-youtube-terms{display:inline-flex;margin-top:5px;color:#8bcaff;font-size:11px}@media(max-width:520px){.sfn-youtube-form>div{align-items:stretch}.sfn-youtube-form .btn{min-width:68px;padding-inline:10px}.sfn-youtube-player{border-radius:12px}}';
+  document.head.append(youtubeStyle);
+  const navRevealButton = document.createElement('button');
+  navRevealButton.type = 'button';
+  navRevealButton.className = 'sfn-nav-reveal';
+  navRevealButton.textContent = '☰';
+  navRevealButton.setAttribute('aria-label', 'Show navigation');
+  navRevealButton.title = 'Show navigation';
+  navRevealButton.hidden = true;
+  document.body.append(navRevealButton);
+  function syncFocusNavigation() {
+    const focused = state.view !== 'home';
+    document.body.classList.toggle('sfn-focus-view', focused);
+    document.body.classList.remove('sfn-nav-open');
+    navRevealButton.hidden = !focused;
+    navRevealButton.setAttribute('aria-expanded', 'false');
+    navRevealButton.setAttribute('aria-label', 'Show navigation');
+    navRevealButton.title = 'Show navigation';
+  }
+  navRevealButton.addEventListener('click', () => {
+    const open = document.body.classList.toggle('sfn-nav-open');
+    navRevealButton.setAttribute('aria-expanded', String(open));
+    navRevealButton.setAttribute('aria-label', open ? 'Hide navigation' : 'Show navigation');
+    navRevealButton.title = open ? 'Hide navigation' : 'Show navigation';
+  });
+  window.addEventListener('sfn:render', syncFocusNavigation);
+  syncFocusNavigation();
 
   function installSettingsTabs() {
     const grid = document.querySelector('#settingsGrid.settings-dashboard');
@@ -275,6 +444,32 @@
     if (homeLink) navigate('ringtones');
     const arcadeLink = event.target.closest('[data-feature="arcade"]');
     if (arcadeLink) navigate('arcade');
+    const tab = event.target.closest('[data-notification-tab]');
+    if (tab) {
+      document.querySelectorAll('[data-notification-tab]').forEach(item => item.classList.toggle('active', item === tab));
+      document.querySelectorAll('[data-notification-panel]').forEach(panel => { panel.hidden = panel.dataset.notificationPanel !== tab.dataset.notificationTab; });
+    }
+    const bluetoothAction = event.target.closest('[data-bluetooth]')?.dataset.bluetooth;
+    if (bluetoothAction === 'connect') connectBluetooth().catch(error => { const status = document.querySelector('#sfnBluetoothStatus'); if (status) status.textContent = error.message || 'Bluetooth connection failed.'; });
+    if (bluetoothAction === 'disconnect') disconnectBluetooth();
+    if (event.target.closest('[data-notification="clear"]')) { saveNotifications([]); document.querySelector('.notification-icon')?.classList.remove('has-update'); render(); }
+  });
+  document.addEventListener('submit', event => {
+    if (event.target.id === 'sfnYouTubeForm') {
+      event.preventDefault();
+      const input = event.target.querySelector('#sfnYouTubeUrl');
+      const value = input?.value.trim() || '';
+      const videoId = parseYouTubeVideoId(value);
+      const status = document.querySelector('#sfnYouTubeStatus');
+      if (!videoId || !/^[\w-]{11}$/.test(videoId)) {
+        if (status) status.textContent = 'Enter a valid YouTube video link or 11 character video ID.';
+        return;
+      }
+      youtubeLink = value; youtubeVideoId = videoId; render();
+      return;
+    }
+    if (event.target.id !== 'sfnBluetoothForm') return;
+    event.preventDefault(); sendBluetoothMessage().catch(error => { const status = document.querySelector('#sfnBluetoothStatus'); if (status) status.textContent = error.message || 'Bluetooth message failed.'; });
   });
 
   const arcadeScoreKeys = ['neon_nexus_snake_highscore', 'neon_nexus_space_highscore'];

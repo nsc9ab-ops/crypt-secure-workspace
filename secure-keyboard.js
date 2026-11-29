@@ -151,7 +151,7 @@
       digits.slice(0,3).map(char => key(char)),
       digits.slice(3,6).map(char => key(char)),
       digits.slice(6,9).map(char => key(char)),
-      [key('Clear', '', 'clear', 'modifier'), key('0', '0'), key('⌫', '', 'backspace', 'modifier')],
+      [key('Clear', '', 'clear', 'modifier'), ...(state.input?.type === 'tel' ? [key('+', '+', '', 'punctuation')] : []), key('0', '0'), key('⌫', '', 'backspace', 'modifier')],
       [key('123', '', 'noop', 'modifier'), key('English (UK)', '', 'noop', 'space'), key('✓', '', 'done', 'action')]
     ];
   }
@@ -183,8 +183,8 @@
     const rows = makeRows();
     state.panel.querySelector('.sfn-kb-shell').innerHTML =
       '<div class="sfn-kb-entry"><span class="sfn-kb-search" aria-hidden="true">⌕</span><span class="sfn-kb-value">'+esc(previewValue())+'</span><span class="sfn-kb-entry-status">●</span></div>'+
-      '<div class="sfn-kb-toolbar"><span class="sfn-kb-mark" aria-hidden="true">SF</span><span class="sfn-kb-caption">'+title()+'</span><span class="sfn-kb-spacer"></span>'+(state.mode === 'password' ? '<button class="sfn-kb-tool" type="button" data-action="visibility" aria-label="Show or hide password">◉</button>' : '')+'<span class="sfn-kb-lock" aria-label="Local keyboard">◆</span><button class="sfn-kb-tool sfn-kb-close" type="button" data-action="close" aria-label="Close keyboard">⌄</button></div>'+
-      '<div class="sfn-kb-rows">'+rows.map((row,index)=>'<div class="sfn-kb-row sfn-kb-row-'+index+'">'+row.map(item=>'<button type="button" tabindex="-1" class="sfn-kb-key '+(item.kind||'')+'" data-action="'+esc(item.action)+'" data-value="'+esc(item.value)+'" aria-label="'+esc(item.action||item.value||item.label)+'"'+(item.action==='shift'?' aria-pressed="'+String(state.shifted)+'"':'')+'>'+esc(item.label)+'</button>').join('')+'</div>').join('')+'</div>'+
+      '<div class="sfn-kb-toolbar"><span class="sfn-kb-mark" aria-hidden="true">SF</span><span class="sfn-kb-caption">'+title()+'</span><span class="sfn-kb-spacer"></span><button class="sfn-kb-tool sfn-kb-paste" type="button" data-action="paste" aria-label="Paste from clipboard">▣</button>'+(state.mode === 'password' ? '<button class="sfn-kb-tool" type="button" data-action="visibility" aria-label="Show or hide password">◉</button>' : '')+'<span class="sfn-kb-lock" aria-label="Local keyboard">◆</span><button class="sfn-kb-tool sfn-kb-close" type="button" data-action="close" aria-label="Close keyboard">⌄</button></div>'+
+      '<div class="sfn-kb-rows">'+rows.map((row,index)=>'<div class="sfn-kb-row sfn-kb-row-'+index+'">'+row.map(item=>'<button type="button" tabindex="-1" class="sfn-kb-key '+(item.kind||'')+'" data-action="'+esc(item.action)+'" data-value="'+esc(item.value)+'"'+(item.value==='+'?' data-sfn-plus="1"':'')+' aria-label="'+esc(item.action||item.value||item.label)+'"'+(item.action==='shift'?' aria-pressed="'+String(state.shifted)+'"':'')+'>'+esc(item.label)+'</button>').join('')+'</div>').join('')+'</div>'+
       '<div class="sfn-kb-foot"><span>ON-DEVICE INPUT</span><span>·</span><span>ENGLISH (UK)</span></div>';
     state.panel.classList.add('open');
     state.panel.setAttribute('aria-hidden', 'false');
@@ -195,9 +195,12 @@
     const start = input.selectionStart ?? input.value.length;
     const end = input.selectionEnd ?? input.value.length;
     const limit = Number(input.maxLength) > 0 ? Number(input.maxLength) : 128;
-    if (input.value.length - (end - start) >= limit) return;
-    input.value = input.value.slice(0, start) + value + input.value.slice(end);
-    const cursor = start + value.length;
+    const available = Math.max(0, limit - (input.value.length - (end - start)));
+    if (!available) return;
+    const text = String(value).slice(0, available);
+    if (!text) return;
+    input.value = input.value.slice(0, start) + text + input.value.slice(end);
+    const cursor = start + text.length;
     try { input.setSelectionRange(cursor, cursor); } catch {}
     notify();
   }
@@ -216,6 +219,20 @@
     const preview = state.panel?.querySelector('.sfn-kb-value');
     if (preview) preview.textContent = previewValue();
   }
+  async function pasteClipboard(button) {
+    if (!state.input) return;
+    try {
+      if (!navigator.clipboard?.readText) throw new Error('Clipboard access is unavailable.');
+      const value = await navigator.clipboard.readText();
+      if (!value) return;
+      insert(value);
+      button?.setAttribute('aria-label', 'Pasted');
+      window.setTimeout(() => button?.setAttribute('aria-label', 'Paste from clipboard'), 900);
+    } catch {
+      button?.setAttribute('aria-label', 'Clipboard permission denied');
+      window.setTimeout(() => button?.setAttribute('aria-label', 'Paste from clipboard'), 1200);
+    }
+  }
   function onKey(event) {
     const button = event.target.closest('[data-action]');
     if (!button || !state.input) return;
@@ -232,6 +249,7 @@
       button.setAttribute('aria-pressed', String(state.input.type === 'text'));
       return;
     }
+    if (action === 'paste') { void pasteClipboard(button); return; }
     insert(button.dataset.value ?? '');
   }
 

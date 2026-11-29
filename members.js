@@ -79,6 +79,9 @@ function setStatus(text, isError=false){
 function friendlyError(error){
   const code=error?.code||'';
   if(code.includes('operation-not-allowed')||String(error?.message||'').includes('OPERATION_NOT_ALLOWED'))return authMethod==='email'?'Email and password sign-in is disabled in Firebase. Enable the Email/Password provider in Authentication settings.':'Firebase is blocking SMS sign-in. In Authentication settings, enable Phone, allow your SMS region, add this site as an authorized domain, and link billing if Firebase requests it.';
+  if(code.includes('unauthorized-domain'))return 'Google sign-in is blocked because this site is not authorized in Firebase Authentication. Add nsc9ab-ops.github.io to the authorized domains list.';
+  if(code.includes('popup-blocked'))return 'Allow pop-ups for this site to finish Google sign-in, then try again.';
+  if(code.includes('popup-closed-by-user')||code.includes('cancelled-popup-request'))return 'Google sign-in was cancelled.';
   if(code.includes('configuration-not-found')||String(error?.message||'').includes('CONFIGURATION_NOT_FOUND'))return 'Firebase is blocking SMS sign-in. In Authentication settings, enable Phone, allow your SMS region, add this site as an authorized domain, and link billing if Firebase requests it.';
   if(code.includes('invalid-credential')||code.includes('user-not-found')||code.includes('wrong-password'))return 'Email or password was not accepted.';
   if(code.includes('weak-password'))return 'Choose a stronger password with at least 12 characters.';
@@ -94,7 +97,7 @@ function friendlyError(error){
   return error?.message||'The action could not be completed.';
 }
 function configView(){
-  return pageHeader()+'<div class="two-col"><div class="card"><div class="cardhead"><h2>Connect Firebase</h2><span class="tag warn">SETUP NEEDED</span></div><p class="hint">The member service is prepared, but this website is not connected to a Firebase project yet. A project supplies phone and email sign-in plus the live message database.</p><ol class="hint" style="line-height:1.9;padding-left:20px"><li>Create a Firebase project and register a Web app.</li><li>Enable Email/Password and Phone providers. Configure the SMS region policy and link billing if the project asks for it. New projects allow no SMS regions until a policy is set.</li><li>Add <code>nsc9ab-ops.github.io</code> to Authentication authorized domains.</li><li>Create a Cloud Firestore database.</li><li>Paste the public Web app configuration into <code>firebase-config.js</code>.</li><li>Deploy this project’s <code>firestore.rules</code> and indexes.</li></ol><p class="hint">Phone sign-in uses SMS and reCAPTCHA. Standard messaging rates may apply. The Firebase Web config is public client configuration; never put Admin SDK keys in this website.</p><a class="btn primary" href="https://console.firebase.google.com/project/nsc9ab-f382c/authentication/providers" target="_blank" rel="noopener noreferrer">Open Firebase sign-in setup ↗</a></div><div class="card"><div class="cardhead"><h2>Voice call setup</h2><span class="tag">WEBRTC</span></div><p class="hint">Voice calling uses WebRTC. A TURN relay is recommended so calls can connect when the two devices cannot reach each other directly. TURN credentials should come from a protected service and should not be committed into the public website.</p><p class="hint">Current placeholder configuration includes public STUN only, so calls may fail on some networks until a TURN service is configured.</p></div></div>';
+  return pageHeader()+'<div class="two-col"><div class="card"><div class="cardhead"><h2>Connect Firebase</h2><span class="tag warn">SETUP NEEDED</span></div><p class="hint">The member service is prepared, but this website is not connected to a Firebase project yet. A project supplies Google, phone, and email sign-in plus the live message database.</p><ol class="hint" style="line-height:1.9;padding-left:20px"><li>Create a Firebase project and register a Web app.</li><li>Enable Google, Email/Password, and Phone providers. Configure the SMS region policy and link billing if the project asks for it. New projects allow no SMS regions until a policy is set.</li><li>Add <code>nsc9ab-ops.github.io</code> to Authentication authorized domains.</li><li>Create a Cloud Firestore database.</li><li>Paste the public Web app configuration into <code>firebase-config.js</code>.</li><li>Deploy this project’s <code>firestore.rules</code> and indexes.</li></ol><p class="hint">Phone sign-in uses SMS and reCAPTCHA. Standard messaging rates may apply. The Firebase Web config is public client configuration; never put Admin SDK keys in this website.</p><a class="btn primary" href="https://console.firebase.google.com/project/nsc9ab-f382c/authentication/providers" target="_blank" rel="noopener noreferrer">Open Firebase sign-in setup ↗</a></div><div class="card"><div class="cardhead"><h2>Voice call setup</h2><span class="tag">WEBRTC</span></div><p class="hint">Voice calling uses WebRTC. A TURN relay is recommended so calls can connect when the two devices cannot reach each other directly. TURN credentials should come from a protected service and should not be committed into the public website.</p><p class="hint">Current placeholder configuration includes public STUN only, so calls may fail on some networks until a TURN service is configured.</p></div></div>';
 }
 function authView(){
   const registering=authMode==='register';
@@ -165,7 +168,7 @@ function renderMembers(){
   if(!panel)return;
   document.querySelector('#crumbTitle').textContent='Members & calls';
   if(!configured){panel.innerHTML=configView();return;}
-  if(!currentUser){panel.innerHTML=authView();return;}
+  if(!currentUser){panel.innerHTML=authView();installGoogleAuthButton();return;}
   if(appBridge.getState().view==='communications'){panel.innerHTML=communicationsView();return;}
   if(currentUser.email&&!currentUser.emailVerified){panel.innerHTML=pageHeader()+'<div class="card"><div class="cardhead"><h2>Verify your email</h2><span class="tag warn">ACTION NEEDED</span></div>'+statusBox('We sent a verification link to '+currentUser.email+'. Open it, then return here and check verification status.')+'<div class="button-row"><button class="btn primary" data-member="refresh-email">I verified my email</button><button class="btn" data-member="resend-verification">Resend verification email</button><button class="btn subtle" data-member="sign-out">Sign out</button></div></div>';return;}
   panel.innerHTML=signedInView();
@@ -177,6 +180,34 @@ function renderMembers(){
   if(remoteAudio&&remoteStream)remoteAudio.srcObject=remoteStream;
   const messageBox=document.querySelector('#memberMessages');
   if(messageBox)messageBox.scrollTop=messageBox.scrollHeight;
+}
+
+function installGoogleAuthButton(){
+  if(phoneConfirmation||panel.querySelector('[data-member="google-signin"]'))return;
+  const methods=panel.querySelector('.button-row[style*="margin:10px 0"]');
+  if(!methods)return;
+  const button=document.createElement('button');
+  button.type='button';
+  button.className='btn';
+  button.dataset.member='google-signin';
+  button.setAttribute('aria-label','Continue with Google');
+  button.style.cssText='display:flex;align-items:center;justify-content:center;gap:10px;width:100%;min-height:44px;margin:0 0 14px;background:#fff;border:1px solid #dadce0;border-radius:8px;color:#3c4043;font:500 14px Arial,sans-serif;box-shadow:0 1px 2px #0002';
+  button.innerHTML='<img src="assets/google-g.svg" alt="" width="20" height="20">Continue with Google';
+  methods.after(button);
+}
+
+async function signInWithGoogle(){
+  if(!firebaseAuth){setStatus('Firebase is still connecting. Check the Internet and retry.',true);return;}
+  try{
+    setStatus('Opening Google sign-in…');
+    const provider=new sdk.GoogleAuthProvider();
+    provider.setCustomParameters({prompt:'select_account'});
+    const credential=await sdk.signInWithPopup(firebaseAuth,provider);
+    await loadVerifiedUser(credential.user);
+  }catch(error){
+    if(error?.code?.includes('operation-not-allowed'))setStatus('Google sign-in is disabled. Enable Google in Firebase Authentication, then try again.',true);
+    else setStatus(friendlyError(error),true);
+  }
 }
 
 function installMemberNavigation(){
@@ -254,7 +285,7 @@ function listenMessages(relationshipId){
   const q=sdk.query(sdk.collection(db,'relationships',relationshipId,'messages'),sdk.orderBy('createdAt','desc'),sdk.limit(100));
   unsubMessages=sdk.onSnapshot(q,snapshot=>{
     const next=snapshot.docs.map(doc=>({id:doc.id,...doc.data()})).reverse();
-    if(!initialMessageSnapshot&&next.some(message=>message.senderUid!==currentUser?.uid&&!messages.some(old=>old.id===message.id)))window.sfnPlayAlert?.('message');
+    if(!initialMessageSnapshot&&next.some(message=>message.senderUid!==currentUser?.uid&&!messages.some(old=>old.id===message.id))){window.sfnPlayAlert?.('message');const newest=next.find(message=>message.senderUid!==currentUser?.uid&&!messages.some(old=>old.id===message.id));window.dispatchEvent(new CustomEvent('sfn:notification',{detail:{kind:'message',title:'New member message',body:newest?.text||'You received a new message.'}}));}
     initialMessageSnapshot=false;messages=next;
     const messageBox=document.querySelector('#memberMessages');
     if(messageBox){const items=messageBubbles();messageBox.innerHTML=items||'<div class="chatwelcome">Start a conversation with this member.</div>';messageBox.scrollTop=messageBox.scrollHeight;}
@@ -268,7 +299,7 @@ function listenIncomingCalls(user){
       const createdAt=item.data().createdAt?.toDate?.()?.getTime();
       return item.data().calleeUid===user.uid&&item.id!==activeCallRef?.id&&createdAt&&Date.now()-createdAt<120000;
     })||null;
-    if(hit?.id!==incomingCall?.id){incomingCall=hit;if(hit){incomingCallToneId=hit.id;window.sfnPlayAlert?.('call')}else{incomingCallToneId='';window.sfnStopAlert?.('call')}appBridge.render();}
+    if(hit?.id!==incomingCall?.id){incomingCall=hit;if(hit){incomingCallToneId=hit.id;window.sfnPlayAlert?.('call');window.dispatchEvent(new CustomEvent('sfn:notification',{detail:{kind:'call',title:'Incoming voice call',body:'A connected member is calling you.'}}));}else{incomingCallToneId='';window.sfnStopAlert?.('call')}appBridge.render();}
   },error=>setStatus(friendlyError(error),true));
 }
 async function loadVerifiedUser(user){
@@ -544,6 +575,7 @@ async function handleMemberAction(button){
   const action=button.dataset.member;
   try{
     if(action==='toggle-auth'){authMode=authMode==='register'?'login':'register';memberStatus='';appBridge.render();}
+    else if(action==='google-signin')await signInWithGoogle();
     else if(action==='auth-method'){authMethod=button.dataset.method==='email'?'email':'phone';phoneConfirmation=null;phoneRecaptcha?.clear?.();phoneRecaptcha=null;memberStatus='';appBridge.render();}
     else if(action==='reset-password'){
       const email=document.querySelector('#memberEmail')?.value.trim();
