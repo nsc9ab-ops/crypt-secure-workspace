@@ -1,4 +1,4 @@
-const CACHE_NAME = 'sfn-shell-v69';
+const CACHE_NAME = 'sfn-shell-v70';
 const APP_FILES = [
   './',
   './index.html',
@@ -20,6 +20,7 @@ const APP_FILES = [
   './games/neon-memory.html',
   './games/four-games.css',
   './games/four-games.js',
+  './games/starship-holographic-hud.html',
   './games/neon-nexus.css',
   './assets/member-motion.css',
   './assets/google-g.svg',
