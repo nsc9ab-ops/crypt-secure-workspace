@@ -270,6 +270,15 @@
     rail.insertBefore(button, rail.querySelector('[data-view="appearance"]') || null);
   }
 
+  if (rail && !rail.querySelector('[data-hud-link]')) {
+    const button = document.createElement('a');
+    button.className = 'navbtn'; button.dataset.hudLink = '1';
+    button.href = './games/starship-holographic-hud.html'; button.target = '_blank'; button.rel = 'noopener';
+    button.title = 'Starship Holographic HUD'; button.setAttribute('aria-label', 'Open Starship Holographic HUD');
+    button.innerHTML = '<span class="glyph">✧</span>';
+    rail.insertBefore(button, rail.querySelector('[data-view="appearance"]') || null);
+  }
+
   if (rail && !rail.querySelector('[data-view="youtube"]')) {
     const button = document.createElement('button');
     button.className = 'navbtn'; button.dataset.action = 'navigate'; button.dataset.view = 'youtube';
@@ -339,6 +348,7 @@
       '<button class="quick" data-feature="arcade"><span class="quickglyph">✦</span><strong>Cyber Arcade</strong><small>Cyber Serpent and Void Interceptor</small></button>' +
       '</div>';
     panel.appendChild(section);
+    section.querySelector('[data-game-link="starship-holographic-hud"]')?.remove();
   }
 
   function addWorkspaceTools() {
@@ -365,7 +375,7 @@
     if (state.view === 'appearance') installSettingsTabs();
     if (state.view === 'pdfscan') { document.querySelector('#panel').innerHTML = pdfScanView(); renderPageList(); }
     if (state.view === 'ringtones') document.querySelector('#panel').innerHTML = ringtoneView();
-    if (state.view === 'arcade') document.querySelector('#panel').innerHTML = arcadeView();
+    if (state.view === 'arcade') { document.querySelector('#panel').innerHTML = arcadeView(); document.querySelector('#panel .hud-portal')?.remove(); }
     if (state.view === 'notifications') document.querySelector('#panel').innerHTML = notificationView();
     if (state.view === 'youtube') document.querySelector('#panel').innerHTML = youtubeView();
     if (state.view === 'home') addHomeShortcut();
@@ -405,7 +415,7 @@
   navRevealButton.hidden = true;
   document.body.append(navRevealButton);
   function syncFocusNavigation() {
-    const focused = state.view !== 'home';
+    const focused = state.view !== 'home' && state.view !== 'appearance';
     document.body.classList.toggle('sfn-focus-view', focused);
     document.body.classList.remove('sfn-nav-open');
     navRevealButton.hidden = !focused;
