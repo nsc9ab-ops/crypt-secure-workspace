@@ -197,6 +197,48 @@
     clock._sfnTimer = window.setInterval(update, 250);
   }
 
+  function installProfilePhotoPicker() {
+    const profileButton = document.querySelector('.top-actions [data-action="profile"]');
+    const topActions = document.querySelector('.top-actions');
+    if (!profileButton || !topActions || document.querySelector('#sfnProfilePhotoInput')) return;
+    const input = document.createElement('input');
+    input.type = 'file'; input.accept = 'image/*'; input.hidden = true; input.id = 'sfnProfilePhotoInput';
+    const edit = document.createElement('button');
+    edit.type = 'button'; edit.className = 'topicon sfn-photo-button'; edit.title = 'Change profile picture';
+    edit.setAttribute('aria-label', 'Change profile picture'); edit.textContent = '📷';
+    edit.addEventListener('click', () => input.click());
+    input.addEventListener('change', async () => {
+      const file = input.files?.[0]; input.value = '';
+      if (!file) return;
+      if (!file.type.startsWith('image/')) return toast('Choose an image for your profile picture.');
+      if (file.size > 12 * 1024 * 1024) return toast('Choose a photo smaller than 12 MB.');
+      try {
+        const source = await new Promise((resolve, reject) => {
+          const reader = new FileReader(); reader.onerror = () => reject(Error('Could not read that photo.'));
+          reader.onload = () => { const image = new Image(); image.onerror = () => reject(Error('That image could not be opened.')); image.onload = () => resolve(image); image.src = String(reader.result); };
+          reader.readAsDataURL(file);
+        });
+        const size = 256, side = Math.min(source.naturalWidth, source.naturalHeight);
+        const canvas = document.createElement('canvas'); canvas.width = size; canvas.height = size;
+        canvas.getContext('2d').drawImage(source, (source.naturalWidth-side)/2, (source.naturalHeight-side)/2, side, side, 0, 0, size, size);
+        const photo = canvas.toDataURL('image/jpeg', .82);
+        localStorage.setItem('sfn-profile-photo-v1', photo);
+        applyProfilePhoto(photo); toast('Profile picture updated on this device.');
+      } catch (error) { toast(error.message || 'Could not update the profile picture.'); }
+    });
+    topActions.insertBefore(edit, profileButton); topActions.append(input);
+    const saved = localStorage.getItem('sfn-profile-photo-v1'); if (saved) applyProfilePhoto(saved);
+  }
+  function applyProfilePhoto(photo) {
+    document.querySelectorAll('.profile-dot').forEach(dot => {
+      dot.textContent = photo ? '' : 'SF';
+      dot.style.backgroundImage = photo ? `url("${photo}")` : '';
+      dot.classList.toggle('has-profile-photo', !!photo);
+      dot.setAttribute('aria-label', photo ? 'Profile picture' : 'Scott.F.N profile');
+    });
+  }
+
+  installProfilePhotoPicker();
   installFuturisticClock();
   const clockStyle = document.createElement('style');
   clockStyle.textContent = '.topbar{flex-wrap:wrap}.sfn-clock-widget{flex:0 1 auto;display:flex;align-items:center;gap:14px;min-width:250px;margin:0 18px;padding:10px 14px;border:1px solid #168d61;border-radius:16px;background:linear-gradient(145deg,#061f18,#03110e);box-shadow:0 0 18px #00ff6230,inset 0 0 12px #00ff6212;overflow:hidden}.sfn-clock-face{position:relative;flex:0 0 64px;width:64px;height:64px;border:2px solid #50f0b4;border-radius:50%;background:radial-gradient(circle,#123e30 0 44%,#061712 45%);box-shadow:0 0 14px #21e69466}.sfn-clock-ticks,.sfn-clock-ticks b{position:absolute;inset:0}.sfn-clock-ticks b:after{content:"";position:absolute;left:50%;top:3px;width:2px;height:7px;background:#96ffda;transform:translateX(-50%);transform-origin:50% 29px}.sfn-clock-hand{position:absolute;left:50%;bottom:50%;width:2px;border-radius:2px;transform-origin:50% 100%;transform:translateX(-50%) rotate(0deg)}.sfn-hour{height:17px;width:4px;background:#d6fff0}.sfn-minute{height:24px;width:3px;background:#6dffc2}.sfn-second{height:27px;background:#ffcf67;box-shadow:0 0 7px #ffcf67}.sfn-clock-pin{position:absolute;left:50%;top:50%;width:7px;height:7px;border-radius:50%;background:#fff;transform:translate(-50%,-50%);box-shadow:0 0 7px #fff}.sfn-clock-readout{display:grid;gap:3px;min-width:150px}.sfn-clock-time{font:800 16px var(--mono);letter-spacing:.08em;color:#d4ffed;white-space:nowrap}.sfn-clock-date{font:9px var(--mono);letter-spacing:.06em;color:#6fe6b4;white-space:nowrap}.sfn-clock-alarm-row{display:flex;gap:5px;align-items:center;margin-top:3px}.sfn-clock-alarm-input{width:82px;padding:4px 5px;border:1px solid #236c50;border-radius:5px;background:#071914;color:#d4ffed;font:10px var(--mono)}.sfn-clock-alarm-button{padding:5px 7px;border:1px solid #2b8d69;border-radius:5px;background:#0c3427;color:#9affd4;font:700 8px var(--mono);cursor:pointer}.sfn-clock-alarm-status{font:8px var(--mono);color:#7fa89a;white-space:nowrap}.sfn-clock-widget.sfn-alarm-set .sfn-clock-alarm-status{color:#f8d477}.sfn-clock-widget.sfn-alarm-ringing{border-color:#ffd166;box-shadow:0 0 30px #ffd16699,inset 0 0 18px #ffd16633}.sfn-clock-widget:hover{border-color:#55ffc0;box-shadow:0 0 24px #00ff6255,inset 0 0 12px #00ff6220}@media(max-width:1050px){.sfn-clock-widget{min-width:220px;margin:0 10px;padding:8px 10px;gap:9px}.sfn-clock-face{flex-basis:54px;width:54px;height:54px}.sfn-clock-readout{min-width:122px}.sfn-clock-time{font-size:13px}}@media(max-width:760px){.topbar{height:auto;min-height:58px;padding-bottom:8px}.sfn-clock-widget{order:3;flex-basis:100%;min-width:0;margin:4px 0 0;padding:7px 9px;justify-content:center}.sfn-clock-face{flex-basis:48px;width:48px;height:48px}.sfn-clock-readout{min-width:150px}.sfn-clock-time{font-size:13px}}';
@@ -333,8 +375,7 @@
 
   const focusNavigationStyle = document.createElement('style');
   focusNavigationStyle.textContent = `
-    body.sfn-focus-view:not(.sfn-nav-open) { padding-bottom: 0 !important; }
-    body.sfn-focus-view:not(.sfn-nav-open) .sfn-bottom-nav,
+    @media(max-width:760px){body.sfn-focus-view:not(.sfn-nav-open) { padding-bottom: 115px !important; }}
     body.sfn-focus-view:not(.sfn-nav-open) #rail,
     body.sfn-focus-view:not(.sfn-nav-open) .sidepanel { display: none !important; }
     body.sfn-focus-view:not(.sfn-nav-open) .shell { grid-template-columns: minmax(0, 1fr) !important; }
@@ -361,7 +402,7 @@
     const focused = state.view !== 'home';
     document.body.classList.toggle('sfn-focus-view', focused);
     document.body.classList.remove('sfn-nav-open');
-    navRevealButton.hidden = !focused;
+    navRevealButton.hidden = !focused || window.matchMedia('(max-width:760px)').matches;
     navRevealButton.setAttribute('aria-expanded', 'false');
     navRevealButton.setAttribute('aria-label', 'Show navigation');
     navRevealButton.title = 'Show navigation';
@@ -995,7 +1036,7 @@ document.addEventListener('input', event => {
 
   // Keep the alarm controls quiet until the user intentionally double taps the clock.
   const interactionStyle = document.createElement('style');
-  interactionStyle.textContent = `.sfn-clock-widget{cursor:pointer}.sfn-clock-widget.sfn-clock-alarm-open{cursor:default}.sfn-clock-alarm-row,.sfn-clock-alarm-status{display:none}.sfn-clock-widget.sfn-clock-alarm-open .sfn-clock-alarm-row{display:flex}.sfn-clock-widget.sfn-clock-alarm-open .sfn-clock-alarm-status{display:block}.sfn-clock-ring-button{padding:7px 9px;border:1px solid #377c70;border-radius:5px;background:#102d2c;color:#9affd4;font:700 8px var(--mono);cursor:pointer;white-space:nowrap}.sfn-clock-ring-input{display:none}.app-identity img,.profile-dot{animation:sfnProfileFloat 4s ease-in-out infinite;transform-origin:50% 65%;filter:drop-shadow(0 0 8px #43ffab33)}.top-actions .profile-dot{box-shadow:0 0 0 2px #2da96755,0 0 16px #2fffa855}.profile-dot{position:relative}.profile-dot:after{content:"";position:absolute;inset:-4px;border:1px solid #62ffba66;border-radius:inherit;animation:sfnProfileRing 2.8s ease-out infinite;pointer-events:none}@keyframes sfnProfileFloat{0%,100%{transform:translateY(0) rotate(-2deg)}50%{transform:translateY(-3px) rotate(2deg)}}@keyframes sfnProfileRing{0%{opacity:.8;transform:scale(.9)}80%,100%{opacity:0;transform:scale(1.35)}}@media(prefers-reduced-motion:reduce){.app-identity img,.profile-dot,.profile-dot:after{animation:none}}body.reduce-motion .app-identity img,body.reduce-motion .profile-dot,body.reduce-motion .profile-dot:after{animation:none!important}`;
+  interactionStyle.textContent = `.sfn-clock-widget{cursor:pointer}.sfn-clock-widget.sfn-clock-alarm-open{cursor:default}.sfn-clock-alarm-row,.sfn-clock-alarm-status{display:none}.sfn-clock-widget.sfn-clock-alarm-open .sfn-clock-alarm-row{display:flex}.sfn-clock-widget.sfn-clock-alarm-open .sfn-clock-alarm-status{display:block}.sfn-clock-ring-button{padding:7px 9px;border:1px solid #377c70;border-radius:5px;background:#102d2c;color:#9affd4;font:700 8px var(--mono);cursor:pointer;white-space:nowrap}.sfn-clock-ring-input{display:none}.app-identity img,.profile-dot{transform-origin:50% 65%;filter:drop-shadow(0 0 8px #43ffab33)}.top-actions .profile-dot{box-shadow:0 0 0 2px #2da96755,0 0 16px #2fffa855}.profile-dot{position:relative;background-position:center;background-size:cover;background-repeat:no-repeat}.sfn-photo-button{width:34px!important;height:34px!important;padding:0!important;font-size:16px!important}.profile-dot.has-profile-photo{color:transparent!important;text-shadow:none!important}.sfn-bottom-nav .sfn-nav-item,.sfn-bottom-nav .sfn-nav-item svg{transition:none!important}.sfn-bottom-nav .sfn-nav-item.active{transform:none!important;box-shadow:none!important}.sfn-bottom-nav .sfn-nav-item.active svg{filter:none!important;transform:none!important}.sfn-bottom-nav .sfn-nav-item.active:before{box-shadow:none!important}@media(max-width:760px){.sfn-photo-button{width:31px!important;height:31px!important;font-size:14px!important}}@media(prefers-reduced-motion:reduce){.app-identity img,.profile-dot{animation:none}}body.reduce-motion .app-identity img,body.reduce-motion .profile-dot{animation:none!important}`;
   document.head.append(interactionStyle);
   const fastUiStyle = document.createElement('style');
   fastUiStyle.textContent = `.top-tool-group .topicon,.call-banner,.call-banner .btn,.overview-strip .system-secure{animation-duration:.16s!important;animation-delay:0s!important}.quick,.btn,.navbtn,.topicon,.side-action,.contact,.sfn-nav-item{transition-duration:.08s!important}.mainpane{contain:layout paint}.mainpane > #panel{animation:sfnFastPanel .12s ease-out both;will-change:opacity,transform}@keyframes sfnFastPanel{from{opacity:.7;transform:translate3d(0,4px,0)}to{opacity:1;transform:translate3d(0,0,0)}}@media(prefers-reduced-motion:reduce){.mainpane > #panel{animation:none}}body.reduce-motion .mainpane > #panel{animation:none}`;
