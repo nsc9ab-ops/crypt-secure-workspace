@@ -355,11 +355,10 @@
       '<a class="quick" data-game-link="quantum-orbit" href="./games/quantum-orbit.html"><span class="quickglyph">◉</span><strong>Quantum Orbit</strong><small>Protect a planet from rogue particles</small></a>' +
       '<a class="quick" data-game-link="neon-memory" href="./games/neon-memory.html"><span class="quickglyph">✦</span><strong>Neon Memory</strong><small>Decode a growing alien signal</small></a>' +
       '<a class="quick" data-game-link="cyber-arcade-twin-system" href="./games/cyber-arcade-twin-system.html"><span class="quickglyph">🕹</span><strong>Neon Nexus Twin-System</strong><small>Cyber Serpent and Void Interceptor</small></a>' +
-      '<a class="quick" data-game-link="starship-holographic-hud" href="./games/starship-holographic-hud.html"><span class="quickglyph">✧</span><strong>Starship Holographic HUD</strong><small>Open the UEF Hyperion command dashboard</small></a>' +
+      '<a class="quick" data-game-link="starship-holographic-hud" href="./games/starship-holographic-hud.html" target="_blank" rel="noopener"><span class="quickglyph">✧</span><strong>Starship Holographic HUD</strong><small>Open the UEF Hyperion command dashboard</small></a>' +
       '<button class="quick" data-feature="arcade"><span class="quickglyph">✦</span><strong>Cyber Arcade</strong><small>Cyber Serpent and Void Interceptor</small></button>' +
       '</div>';
     panel.appendChild(section);
-    section.querySelector('[data-game-link="starship-holographic-hud"]')?.remove();
   }
 
   function addWorkspaceTools() {
