@@ -36,7 +36,13 @@
   const bluetoothCharacteristicUuid = '7c8d0002-6c3f-4c3a-9b7a-53464e4e0001';
   let bluetoothDevice = null;
   let bluetoothCharacteristic = null;
-  let bluetoothMessages = [];
+  function readBluetoothMessages() {
+    try { return JSON.parse(localStorage.getItem('sfn-bluetooth-messages-v1') || '[]').slice(-100); } catch { return []; }
+  }
+  function saveBluetoothMessages() {
+    try { localStorage.setItem('sfn-bluetooth-messages-v1', JSON.stringify(bluetoothMessages.slice(-100))); } catch {}
+  }
+  let bluetoothMessages = readBluetoothMessages();
 
   function readNotifications() {
     try { return JSON.parse(localStorage.getItem('sfn-notifications-v1') || '[]').slice(0, 50); } catch { return []; }
@@ -48,6 +54,7 @@
     const item = {id: `${Date.now()}-${Math.random().toString(36).slice(2, 7)}`, title, body, kind, time: new Date().toISOString(), read: false};
     const items = readNotifications(); items.unshift(item); saveNotifications(items);
     document.querySelector('.notification-icon')?.classList.add('has-update');
+    if (state.view === 'notifications') appBridge.render();
   }
   window.addEventListener('sfn:notification', event => {
     const item = event.detail || {};
@@ -55,9 +62,9 @@
   });
   function notificationView() {
     const items = readNotifications();
-    return '<div class="pagehead"><div><div class="eyebrow">SCOTT.F.N INBOX</div><h1>Notifications</h1><p>Messages, connection requests, and nearby Bluetooth chat.</p></div><button class="btn" data-notification="clear">Clear all</button></div>' +
+      return '<div class="pagehead"><div><div class="eyebrow">SCOTT.F.N INBOX</div><h1>Notifications</h1><p>Messages, connection requests, and nearby Bluetooth chat.</p></div><button class="btn" data-notification="clear">Clear all</button></div>' +
       '<div class="sfn-notification-tabs" role="tablist"><button class="sfn-notification-tab active" type="button" data-notification-tab="messages">Messages <span>'+items.filter(x=>x.kind!=='bluetooth'&&!x.read).length+'</span></button><button class="sfn-notification-tab" type="button" data-notification-tab="bluetooth">Bluetooth chat</button></div>' +
-      '<section class="sfn-notification-panel" data-notification-panel="messages"><div class="card"><div class="cardhead"><h2>Recent activity</h2><span class="tag">LIVE INBOX</span></div>' + (items.length ? items.map(item => '<article class="sfn-notification-row '+(item.read?'':'unread')+'"><span class="sfn-notification-icon">'+(item.kind==='call'?'☎':'✉')+'</span><div><strong>'+esc(item.title)+'</strong><p>'+esc(item.body)+'</p><small>'+esc(new Date(item.time).toLocaleString())+'</small></div></article>').join('') : '<div class="empty">No messages yet. New member messages and calls will appear here.</div>') + '</div></section>' +
+      '<section class="sfn-notification-panel" data-notification-panel="messages"><div class="card"><div class="cardhead"><h2>Recent activity</h2><span class="tag">LIVE INBOX</span></div>' + (items.length ? items.map(item => '<article class="sfn-notification-row '+(item.read?'':'unread')+'" data-notification-id="'+esc(item.id)+'" tabindex="0" role="button"><span class="sfn-notification-icon">'+(item.kind==='call'?'☎':'✉')+'</span><div><strong>'+esc(item.title)+'</strong><p>'+esc(item.body)+'</p><small>'+esc(new Date(item.time).toLocaleString())+'</small></div></article>').join('') : '<div class="empty">No messages yet. New member messages and calls will appear here.</div>') + '</div></section>' +
       '<section class="sfn-notification-panel" data-notification-panel="bluetooth" hidden><div class="card sfn-bluetooth-card"><div class="cardhead"><h2>Bluetooth chat</h2><span class="tag" id="sfnBluetoothState">NOT CONNECTED</span></div><p class="hint">Connect to a nearby device exposing the Scott.F.N Bluetooth chat service. Messages use a local Bluetooth link and are not sent through Firebase.</p><div class="button-row"><button class="btn primary" data-bluetooth="connect">⌁ Connect nearby device</button><button class="btn" data-bluetooth="disconnect" disabled>Disconnect</button></div><div id="sfnBluetoothPeer" class="sfn-bluetooth-peer">No Bluetooth device connected.</div><div id="sfnBluetoothMessages" class="chatmessages sfn-bluetooth-messages"><div class="chatwelcome">Connect a nearby compatible Scott.F.N device to start chatting.</div></div><form class="composer" id="sfnBluetoothForm"><textarea id="sfnBluetoothInput" maxlength="1000" placeholder="Write a Bluetooth message…" required></textarea><button class="btn primary" type="submit">Send ↗</button></form><p id="sfnBluetoothStatus" class="hint" role="status">Bluetooth access is requested only after you tap Connect.</p></div></section>';
   }
   function bluetoothRenderMessages() {
@@ -75,7 +82,7 @@
     await bluetoothCharacteristic.startNotifications();
     bluetoothCharacteristic.addEventListener('characteristicvaluechanged', event => {
       const text = new TextDecoder().decode(event.target.value).slice(0, 1000); if (!text) return;
-      bluetoothMessages.push({text, own:false, time:Date.now()}); bluetoothRenderMessages(); addNotification('Bluetooth message', text, 'bluetooth');
+      bluetoothMessages.push({text, own:false, time:Date.now()}); saveBluetoothMessages(); bluetoothRenderMessages(); addNotification('Bluetooth message', text, 'bluetooth');
     });
     document.querySelector('#sfnBluetoothState')?.replaceChildren(document.createTextNode('CONNECTED'));
     const peer = document.querySelector('#sfnBluetoothPeer'); if (peer) peer.textContent = device.name || 'Nearby Scott.F.N device';
@@ -96,7 +103,7 @@
     const payload = new TextEncoder().encode(text);
     if (bluetoothCharacteristic.writeValueWithResponse) await bluetoothCharacteristic.writeValueWithResponse(payload);
     else await bluetoothCharacteristic.writeValue(payload);
-    bluetoothMessages.push({text, own:true, time:Date.now()}); input.value = ''; bluetoothRenderMessages();
+    bluetoothMessages.push({text, own:true, time:Date.now()}); saveBluetoothMessages(); input.value = ''; bluetoothRenderMessages();
   }
 
   const nav = document.querySelector('#sfnBottomNav');
@@ -448,6 +455,14 @@
     if (tab) {
       document.querySelectorAll('[data-notification-tab]').forEach(item => item.classList.toggle('active', item === tab));
       document.querySelectorAll('[data-notification-panel]').forEach(panel => { panel.hidden = panel.dataset.notificationPanel !== tab.dataset.notificationTab; });
+    }
+    const notification = event.target.closest('[data-notification-id]');
+    if (notification) {
+      const id = notification.dataset.notificationId;
+      const items = readNotifications().map(item => item.id === id ? {...item, read:true} : item);
+      saveNotifications(items);
+      document.querySelector('.notification-icon')?.classList.toggle('has-update', items.some(item => !item.read));
+      notification.classList.remove('unread');
     }
     const bluetoothAction = event.target.closest('[data-bluetooth]')?.dataset.bluetooth;
     if (bluetoothAction === 'connect') connectBluetooth().catch(error => { const status = document.querySelector('#sfnBluetoothStatus'); if (status) status.textContent = error.message || 'Bluetooth connection failed.'; });
