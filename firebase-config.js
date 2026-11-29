@@ -4,13 +4,13 @@
  * be enabled before deploying; never put Admin SDK credentials in this file.
  */
 window.SFN_FIREBASE_CONFIG = {
-  apiKey: "AIzaSyDHLKPdzdQddaZZVXOuuKvRXR_ChQOL0co",
-  authDomain: "scottfx-44d9b.firebaseapp.com",
-  projectId: "scottfx-44d9b",
-  storageBucket: "scottfx-44d9b.firebasestorage.app",
-  messagingSenderId: "987882692349",
-  appId: "1:987882692349:web:f6e63e5619a83c7ffe2894",
-  measurementId: "G-CNRNB7QMP7"
+  apiKey: "AIzaSyCz918w6yXPybjqQldOfw_3Qb5F0YcSTlc",
+  authDomain: "nsc9ab-f382c.firebaseapp.com",
+  projectId: "nsc9ab-f382c",
+  storageBucket: "nsc9ab-f382c.firebasestorage.app",
+  messagingSenderId: "611234698997",
+  appId: "1:611234698997:web:f745a602eb71d117f157bc",
+  measurementId: "G-T8NNEBSHNE"
 };
 
 window.SFN_CALL_ICE_SERVERS = [

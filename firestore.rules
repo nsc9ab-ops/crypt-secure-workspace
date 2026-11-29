@@ -118,10 +118,10 @@ service cloud.firestore {
         && request.resource.data.createdAt == request.time;
       allow update: if verifiedMember()
         && request.auth.uid in resource.data.members
-        && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['answer', 'status'])
         && (
           (request.auth.uid == resource.data.calleeUid
             && resource.data.status == 'ringing'
+            && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['answer', 'status'])
             && request.resource.data.status == 'active'
             && request.resource.data.answer is map
             && request.resource.data.answer.keys().hasOnly(['type', 'sdp'])
@@ -130,8 +130,10 @@ service cloud.firestore {
             && request.resource.data.answer.sdp.size() <= 50000)
           || (request.auth.uid == resource.data.calleeUid
             && resource.data.status == 'ringing'
+            && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['status'])
             && request.resource.data.status == 'declined')
           || (request.auth.uid in resource.data.members
+            && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['status'])
             && request.resource.data.status == 'ended')
         );
       allow delete: if false;
