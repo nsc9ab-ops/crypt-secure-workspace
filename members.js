@@ -619,9 +619,13 @@ async function handleMemberAction(button){
     }
     else if(action==='paste-username'){
       const input=document.querySelector('#memberLookup');
-      if(!navigator.clipboard?.readText)throw Error('Clipboard access is unavailable here. Tap the username field and paste from the keyboard.');
-      const pasted=await navigator.clipboard.readText();
-      if(!pasted.trim())throw Error('Your clipboard is empty. Copy the username first, then try again.');
+      let pasted='';
+      try{
+        if(typeof window.sfnNative?.readClipboard==='function')pasted=await window.sfnNative.readClipboard()||'';
+        else if(navigator.clipboard?.readText)pasted=await navigator.clipboard.readText();
+        else throw Error('Clipboard access is unavailable.');
+      }catch{throw Error('Clipboard access was blocked. Tap the username field and choose Paste on the keyboard.');}
+      if(!pasted.trim())throw Error('Clipboard access was denied or the clipboard is empty. Tap the username field and choose Paste on the keyboard.');
       input.value=pasted.trim();input.focus();input.dispatchEvent(new Event('input',{bubbles:true}));setStatus('Username pasted.');
     }
     else if(action==='accept-request')await acceptRequest(button.dataset.rel);

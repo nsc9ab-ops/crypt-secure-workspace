@@ -1,6 +1,8 @@
 package com.scottfn.app;
 
 import android.Manifest;
+import android.content.ClipData;
+import android.content.ClipboardManager;
 import android.content.Intent;
 import android.content.ContentValues;
 import android.content.pm.PackageManager;
@@ -188,15 +190,18 @@ public final class MainActivity extends FragmentActivity {
                     if (!isMainFrame || !isTrustedSite(sourceOrigin)) return;
                     handleNativeMessage(message, replyProxy);
                 });
-        String script = "(function(){const b=window.sfnNativeBridge;if(!b)return;let available=false,enrolled=false;"
+        String script = "(function(){const b=window.sfnNativeBridge;if(!b)return;let available=false,enrolled=false;const pendingClipboard={};"
                 + "const send=(action,extra={})=>b.postMessage(JSON.stringify({action,...extra}));"
                 + "window.sfnNative={isAvailable:()=>available,isEnrolled:()=>enrolled,"
                 + "setTextZoom:percent=>send('setTextZoom',{percent}),setup:key=>send('setup',{key}),"
                 + "unlock:()=>send('unlock'),savePdf:(base64,filename)=>send('savePdf',{base64,filename}),"
-                + "openBluetoothSettings:()=>{send('openBluetoothSettings');return true}};"
+                + "openBluetoothSettings:()=>{send('openBluetoothSettings');return true},"
+                + "readClipboard:()=>new Promise(resolve=>{const requestId=String(Date.now())+Math.random().toString(36).slice(2);"
+                + "pendingClipboard[requestId]=resolve;send('readClipboard',{requestId});setTimeout(()=>{if(pendingClipboard[requestId]){pendingClipboard[requestId](null);delete pendingClipboard[requestId]}},5000)})};"
                 + "b.onmessage=e=>{try{const m=JSON.parse(e.data);if(m.action==='status'){available=!!m.available;enrolled=!!m.enrolled;"
                 + "window.dispatchEvent(new Event('sfn:native-ready'));}else if(m.action==='pdf')window.sfnPdfSaved&&window.sfnPdfSaved(m.filename,m.error);"
-                + "else if(m.action==='biometric')window.sfnNativeBiometricResult&&window.sfnNativeBiometricResult(m.name,m.ok,m.value);}catch(_){}};"
+                + "else if(m.action==='biometric')window.sfnNativeBiometricResult&&window.sfnNativeBiometricResult(m.name,m.ok,m.value);"
+                + "else if(m.action==='clipboard'){const resolve=pendingClipboard[m.requestId];if(resolve){delete pendingClipboard[m.requestId];resolve(m.text||null)}}}catch(_){}};"
                 + "send('status');})();";
         WebViewCompat.addDocumentStartJavaScript(webView, script, origins);
     }
@@ -222,6 +227,29 @@ public final class MainActivity extends FragmentActivity {
                 case "setup": nativeActions.setup(request.optString("key")); break;
                 case "unlock": nativeActions.unlock(); break;
                 case "savePdf": nativeActions.savePdf(request.optString("base64"), request.optString("filename")); break;
+                case "readClipboard": {
+                    String requestId = request.optString("requestId", "");
+                    runOnUiThread(() -> {
+                        String text = null;
+                        try {
+                            ClipboardManager clipboard = (ClipboardManager) getSystemService(CLIPBOARD_SERVICE);
+                            ClipData clip = clipboard == null ? null : clipboard.getPrimaryClip();
+                            if (clip != null && clip.getItemCount() > 0) {
+                                CharSequence value = clip.getItemAt(0).coerceToText(this);
+                                if (value != null) text = value.toString();
+                            }
+                            if (text != null && text.length() > 4096) text = text.substring(0, 4096);
+                        } catch (Exception ignored) { }
+                        try {
+                            JSONObject response = new JSONObject();
+                            response.put("action", "clipboard");
+                            response.put("requestId", requestId);
+                            response.put("text", text);
+                            replyProxy.postMessage(response.toString());
+                        } catch (Exception ignored) { }
+                    });
+                    break;
+                }
                 case "openBluetoothSettings":
                     runOnUiThread(() -> {
                         try { startActivity(new Intent(Settings.ACTION_BLUETOOTH_SETTINGS)); }
