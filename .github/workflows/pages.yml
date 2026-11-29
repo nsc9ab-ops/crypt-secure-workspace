@@ -51,6 +51,13 @@ jobs:
             -o games/vehicle-physics.mjs
       - name: Build Android APK
         run: ./android/build-apk.sh
+      - name: Upload Android APK
+        uses: actions/upload-artifact@v4
+        with:
+          name: ScottFN-Android-apk-${{ github.run_number }}
+          path: downloads/ScottFN.apk
+          if-no-files-found: error
+          retention-days: 30
       - name: Keep debug APK out of public site
         run: rm -f downloads/ScottFN.apk
       - name: Upload static website
