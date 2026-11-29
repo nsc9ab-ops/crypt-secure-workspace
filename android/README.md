@@ -8,4 +8,4 @@ The Phone security section is included in this same app. It opens Google's Remot
 
 The password screen is a local browser lock, not an online account. Private messages, cycle notes, and financial signatures are encrypted locally after password unlock. Other app data and uploaded files remain in the app browser storage without at-rest encryption. The universal reset code `@254` permanently erases this installation’s app data; it cannot restore encrypted records.
 
-The checked-in build helper builds a debug-signed APK for direct testing. A Play Store release requires a separately managed release signing key and Play Console preparation.
+The checked-in build helper builds a debug-signed APK for local development only. It is not suitable for sending to users and may trigger Play Protect warnings when sideloaded. The website workflow removes this development APK before publishing. A production Android release requires a protected signing key, a Play App Bundle, Play Console declarations and review, and a Google Play Protect assessment. Never commit signing keys or disable Play Protect to install a development build.

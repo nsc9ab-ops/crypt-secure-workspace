@@ -18,7 +18,6 @@ import android.webkit.WebResourceRequest;
 import android.webkit.WebSettings;
 import android.webkit.WebView;
 import android.webkit.WebViewClient;
-import android.webkit.JavascriptInterface;
 import android.security.keystore.KeyGenParameterSpec;
 import android.security.keystore.KeyProperties;
 import android.util.Base64;
@@ -27,8 +26,11 @@ import androidx.biometric.BiometricManager;
 import androidx.biometric.BiometricPrompt;
 import androidx.core.content.ContextCompat;
 import androidx.fragment.app.FragmentActivity;
+import androidx.webkit.JavaScriptReplyProxy;
+import androidx.webkit.WebMessageCompat;
+import androidx.webkit.WebViewCompat;
+import androidx.webkit.WebViewFeature;
 
-import java.nio.charset.StandardCharsets;
 import java.security.KeyStore;
 import java.io.OutputStream;
 import javax.crypto.Cipher;
@@ -37,6 +39,8 @@ import javax.crypto.SecretKey;
 import javax.crypto.spec.GCMParameterSpec;
 
 import java.util.ArrayList;
+import java.util.Collections;
+import org.json.JSONObject;
 
 public final class MainActivity extends FragmentActivity {
     private static final int REQUEST_MEDIA = 41;
@@ -59,7 +63,6 @@ public final class MainActivity extends FragmentActivity {
     public void onCreate(Bundle savedInstanceState) {
         super.onCreate(savedInstanceState);
         webView = new WebView(this);
-        webView.addJavascriptInterface(new NativeBiometrics(), "sfnNative");
         setContentView(webView);
         WebSettings settings = webView.getSettings();
         settings.setJavaScriptEnabled(true);
@@ -75,12 +78,17 @@ public final class MainActivity extends FragmentActivity {
         settings.setJavaScriptCanOpenWindowsAutomatically(false);
         if (android.os.Build.VERSION.SDK_INT >= 26) settings.setSafeBrowsingEnabled(true);
         settings.setMixedContentMode(WebSettings.MIXED_CONTENT_NEVER_ALLOW);
+        installOriginScopedBridge();
         webView.setWebViewClient(new WebViewClient() {
             @Override
             public void onPageStarted(WebView view, String url, Bitmap favicon) {
                 super.onPageStarted(view, url, favicon);
                 Uri uri = Uri.parse(url);
-                if (!isTrustedSite(uri)) return;
+                if (!isTrustedSite(uri)) {
+                    view.stopLoading();
+                    try { startActivity(new Intent(Intent.ACTION_VIEW, uri)); } catch (Exception ignored) { }
+                    return;
+                }
                 String path = uri.getPath();
                 boolean kenyaHighway = path != null && path.endsWith("/games/kenya-highway-pro.html");
                 setRequestedOrientation(kenyaHighway
@@ -137,6 +145,10 @@ public final class MainActivity extends FragmentActivity {
 
             @Override
             public void onGeolocationPermissionsShowPrompt(String origin, GeolocationPermissions.Callback callback) {
+                if (!isTrustedSite(Uri.parse(origin))) {
+                    callback.invoke(origin, false, false);
+                    return;
+                }
                 if (checkSelfPermission(Manifest.permission.ACCESS_FINE_LOCATION) == PackageManager.PERMISSION_GRANTED
                         || checkSelfPermission(Manifest.permission.ACCESS_COARSE_LOCATION) == PackageManager.PERMISSION_GRANTED) {
                     callback.invoke(origin, true, false);
@@ -166,6 +178,53 @@ public final class MainActivity extends FragmentActivity {
         webView.loadUrl(SITE);
     }
 
+    private void installOriginScopedBridge() {
+        if (!WebViewFeature.isFeatureSupported(WebViewFeature.WEB_MESSAGE_LISTENER)
+                || !WebViewFeature.isFeatureSupported(WebViewFeature.DOCUMENT_START_SCRIPT)) return;
+        java.util.Set<String> origins = Collections.singleton("https://nsc9ab-ops.github.io");
+        WebViewCompat.addWebMessageListener(webView, "sfnNativeBridge", origins,
+                (view, message, sourceOrigin, isMainFrame, replyProxy) -> {
+                    if (!isMainFrame || !isTrustedSite(sourceOrigin)) return;
+                    handleNativeMessage(message, replyProxy);
+                });
+        String script = "(function(){const b=window.sfnNativeBridge;if(!b)return;let available=false,enrolled=false;"
+                + "const send=(action,extra={})=>b.postMessage(JSON.stringify({action,...extra}));"
+                + "window.sfnNative={isAvailable:()=>available,isEnrolled:()=>enrolled,"
+                + "setTextZoom:percent=>send('setTextZoom',{percent}),setup:key=>send('setup',{key}),"
+                + "unlock:()=>send('unlock'),savePdf:(base64,filename)=>send('savePdf',{base64,filename})};"
+                + "b.onmessage=e=>{try{const m=JSON.parse(e.data);if(m.action==='status'){available=!!m.available;enrolled=!!m.enrolled;"
+                + "window.dispatchEvent(new Event('sfn:native-ready'));}else if(m.action==='pdf')window.sfnPdfSaved&&window.sfnPdfSaved(m.filename,m.error);"
+                + "else if(m.action==='biometric')window.sfnNativeBiometricResult&&window.sfnNativeBiometricResult(m.name,m.ok,m.value);}catch(_){}};"
+                + "send('status');})();";
+        WebViewCompat.addDocumentStartJavaScript(webView, script, origins);
+    }
+
+    private void handleNativeMessage(WebMessageCompat message, JavaScriptReplyProxy replyProxy) {
+        try {
+            JSONObject request = new JSONObject(message.getData());
+            String action = request.optString("action", "");
+            NativeBiometrics nativeActions = new NativeBiometrics();
+            switch (action) {
+                case "status": {
+                    JSONObject response = new JSONObject();
+                    response.put("action", "status");
+                    response.put("available", biometricReady());
+                    response.put("enrolled", getSharedPreferences(PREFS, MODE_PRIVATE).contains("wrapped") && biometricReady());
+                    replyProxy.postMessage(response.toString());
+                    break;
+                }
+                case "setTextZoom":
+                    int zoom = Math.max(90, Math.min(160, request.optInt("percent", 110)));
+                    runOnUiThread(() -> { if (webView != null) webView.getSettings().setTextZoom(zoom); });
+                    break;
+                case "setup": nativeActions.setup(request.optString("key")); break;
+                case "unlock": nativeActions.unlock(); break;
+                case "savePdf": nativeActions.savePdf(request.optString("base64"), request.optString("filename")); break;
+                default: break;
+            }
+        } catch (Exception ignored) { }
+    }
+
     private boolean isTrustedSite(Uri uri) {
         return uri != null && "https".equalsIgnoreCase(uri.getScheme())
                 && "nsc9ab-ops.github.io".equalsIgnoreCase(uri.getHost())
@@ -184,12 +243,16 @@ public final class MainActivity extends FragmentActivity {
     }
 
     private void sendBiometricResult(String action, boolean success, String value) {
+        String url = webView == null ? null : webView.getUrl();
+        if (url == null || !isTrustedSite(Uri.parse(url))) return;
         String js = "window.sfnNativeBiometricResult&&window.sfnNativeBiometricResult(" +
                 org.json.JSONObject.quote(action) + "," + success + "," + org.json.JSONObject.quote(value) + ")";
         runOnUiThread(() -> { if (webView != null) webView.evaluateJavascript(js, null); });
     }
 
     private void sendPdfResult(String filename, String error) {
+        String url = webView == null ? null : webView.getUrl();
+        if (url == null || !isTrustedSite(Uri.parse(url))) return;
         String js = "window.sfnPdfSaved&&window.sfnPdfSaved(" + org.json.JSONObject.quote(filename) + "," + org.json.JSONObject.quote(error) + ")";
         runOnUiThread(() -> { if (webView != null) webView.evaluateJavascript(js, null); });
     }
@@ -245,15 +308,7 @@ public final class MainActivity extends FragmentActivity {
     }
 
     private final class NativeBiometrics {
-        @JavascriptInterface public void setTextZoom(int percent) {
-            int safe = Math.max(90, Math.min(160, percent));
-            runOnUiThread(() -> { if (webView != null) webView.getSettings().setTextZoom(safe); });
-        }
-        @JavascriptInterface public boolean isAvailable() { return biometricReady(); }
-        @JavascriptInterface public boolean isEnrolled() {
-            return getSharedPreferences(PREFS, MODE_PRIVATE).contains("wrapped") && biometricReady();
-        }
-        @JavascriptInterface public void savePdf(String base64, String filename) {
+        public void savePdf(String base64, String filename) {
             if (!isTrustedSite(Uri.parse(webView.getUrl()))) return;
             try {
                 byte[] data = Base64.decode(base64, Base64.DEFAULT);
@@ -271,9 +326,11 @@ public final class MainActivity extends FragmentActivity {
                 }
             } catch (Exception error) { sendPdfResult(filename == null ? "PDF" : filename, error.getMessage() == null ? "Could not save this PDF." : error.getMessage()); }
         }
-        @JavascriptInterface public void setup(String keyBase64) {
+        public void setup(String keyBase64) {
             if (!isTrustedSite(Uri.parse(webView.getUrl()))) return;
             try {
+                byte[] rawKey = Base64.decode(keyBase64, Base64.NO_WRAP);
+                if (rawKey.length != 32) throw new IllegalArgumentException("The vault key is invalid. Unlock with your password and try again.");
                 if (!biometricReady()) throw new IllegalStateException("Set up a secure face or fingerprint in Android settings first.");
                 KeyStore store = KeyStore.getInstance("AndroidKeyStore"); store.load(null);
                 if (store.containsAlias(KEY_ALIAS)) store.deleteEntry(KEY_ALIAS);
@@ -288,10 +345,10 @@ public final class MainActivity extends FragmentActivity {
                 generator.init(spec.build()); generator.generateKey();
                 Cipher cipher = Cipher.getInstance("AES/GCM/NoPadding"); cipher.init(Cipher.ENCRYPT_MODE, biometricKey());
                 getSharedPreferences(PREFS, MODE_PRIVATE).edit().clear().apply();
-                authenticate("setup", cipher, Base64.decode(keyBase64, Base64.NO_WRAP));
+                authenticate("setup", cipher, rawKey);
             } catch (Exception error) { sendBiometricResult("setup", false, error.getMessage() == null ? "Biometric setup failed." : error.getMessage()); }
         }
-        @JavascriptInterface public void unlock() {
+        public void unlock() {
             if (!isTrustedSite(Uri.parse(webView.getUrl()))) return;
             try {
                 if (!biometricReady()) throw new IllegalStateException("No secure face or fingerprint is available on this device.");

@@ -28,7 +28,7 @@ jobs:
       - name: Set up Android SDK
         uses: android-actions/setup-android@v4
         with:
-          packages: 'platforms;android-35 build-tools;35.0.0'
+          packages: 'platforms;android-36 build-tools;36.0.0'
       - name: Set up Gradle
         uses: gradle/actions/setup-gradle@v4
         with:
@@ -51,6 +51,8 @@ jobs:
             -o games/vehicle-physics.mjs
       - name: Build Android APK
         run: ./android/build-apk.sh
+      - name: Keep debug APK out of public site
+        run: rm -f downloads/ScottFN.apk
       - name: Upload static website
         uses: actions/upload-pages-artifact@v4
         with:
