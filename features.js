@@ -8,6 +8,7 @@
   views.pdfscan = 'PDF Scan';
   views.ringtones = 'Ringtones';
   views.arcade = 'Cyber Arcade';
+  views.holographic = 'Starship Holographic HUD';
   views.notifications = 'Notifications & Bluetooth';
   views.youtube = 'YouTube';
 
@@ -281,10 +282,9 @@
     rail.insertBefore(button, rail.querySelector('[data-view="appearance"]') || null);
   }
 
-  if (rail && !rail.querySelector('[data-hud-link]')) {
-    const button = document.createElement('a');
-    button.className = 'navbtn'; button.dataset.hudLink = '1';
-    button.href = './games/starship-holographic-hud.html'; button.target = '_blank'; button.rel = 'noopener';
+  if (rail && !rail.querySelector('[data-view="holographic"]')) {
+    const button = document.createElement('button');
+    button.className = 'navbtn'; button.dataset.action = 'navigate'; button.dataset.view = 'holographic';
     button.title = 'Starship Holographic HUD'; button.setAttribute('aria-label', 'Open Starship Holographic HUD');
     button.innerHTML = '<span class="glyph">✧</span>';
     rail.insertBefore(button, rail.querySelector('[data-view="appearance"]') || null);
@@ -309,6 +309,17 @@
     button.addEventListener('click', () => window.dispatchEvent(new CustomEvent('sfn:navigate', {detail:{page:'arcade'}})));
   }
   installArcadeBottomNav();
+
+  function installHolographicBottomNav() {
+    if (!nav || nav.querySelector('[data-page="holographic"]')) return;
+    const button = document.createElement('button');
+    button.className = 'sfn-nav-item'; button.dataset.page = 'holographic'; button.type = 'button';
+    button.setAttribute('aria-label', 'Starship Holographic HUD');
+    button.innerHTML = '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 2 3.5 7v10l8.5 5 8.5-5V7L12 2Z"></path><path d="m3.8 7.2 8.2 4.9 8.2-4.9M12 12v10"></path><path d="m8 5 8 5"></path></svg><span>Holographic</span>';
+    nav.querySelector('[data-page="arcade"]')?.after(button);
+    button.addEventListener('click', () => navigate('holographic'));
+  }
+  installHolographicBottomNav();
 
   function installNotificationBottomNav() {
     if (!nav || nav.querySelector('[data-page="notifications"]')) return;
@@ -340,6 +351,9 @@
     if (grid && !grid.querySelector('[data-feature="arcade"]')) {
       grid.insertAdjacentHTML('beforeend', '<button class="quick home-quick" data-feature="arcade"><span class="quickglyph">✦</span><span><strong>Cyber Arcade</strong><small>Play Cyber Serpent and Void Interceptor</small></span></button>');
     }
+    if (grid && !grid.querySelector('[data-feature="holographic"]')) {
+      grid.insertAdjacentHTML('beforeend', '<button class="quick home-quick" data-feature="holographic"><span class="quickglyph">✧</span><span><strong>Starship Holographic HUD</strong><small>Open the UEF Hyperion command dashboard</small></span></button>');
+    }
   }
 
   function addHomeGames() {
@@ -355,7 +369,7 @@
       '<a class="quick" data-game-link="quantum-orbit" href="./games/quantum-orbit.html"><span class="quickglyph">◉</span><strong>Quantum Orbit</strong><small>Protect a planet from rogue particles</small></a>' +
       '<a class="quick" data-game-link="neon-memory" href="./games/neon-memory.html"><span class="quickglyph">✦</span><strong>Neon Memory</strong><small>Decode a growing alien signal</small></a>' +
       '<a class="quick" data-game-link="cyber-arcade-twin-system" href="./games/cyber-arcade-twin-system.html"><span class="quickglyph">🕹</span><strong>Neon Nexus Twin-System</strong><small>Cyber Serpent and Void Interceptor</small></a>' +
-      '<a class="quick" data-game-link="starship-holographic-hud" href="./games/starship-holographic-hud.html" target="_blank" rel="noopener"><span class="quickglyph">✧</span><strong>Starship Holographic HUD</strong><small>Open the UEF Hyperion command dashboard</small></a>' +
+      '<button class="quick" data-feature="holographic"><span class="quickglyph">✧</span><strong>Starship Holographic HUD</strong><small>Open the UEF Hyperion command dashboard</small></button>' +
       '<button class="quick" data-feature="arcade"><span class="quickglyph">✦</span><strong>Cyber Arcade</strong><small>Cyber Serpent and Void Interceptor</small></button>' +
       '</div>';
     panel.appendChild(section);
@@ -385,7 +399,8 @@
     if (state.view === 'appearance') installSettingsTabs();
     if (state.view === 'pdfscan') { document.querySelector('#panel').innerHTML = pdfScanView(); renderPageList(); }
     if (state.view === 'ringtones') document.querySelector('#panel').innerHTML = ringtoneView();
-    if (state.view === 'arcade') { document.querySelector('#panel').innerHTML = arcadeView(); document.querySelector('#panel .hud-portal')?.remove(); }
+    if (state.view === 'arcade') document.querySelector('#panel').innerHTML = arcadeView();
+    if (state.view === 'holographic') document.querySelector('#panel').innerHTML = '<section class="sfn-holographic-view"><iframe title="Starship Holographic HUD" src="./games/starship-holographic-hud.html" allow="fullscreen; clipboard-write" loading="eager"></iframe></section>';
     if (state.view === 'notifications') document.querySelector('#panel').innerHTML = notificationView();
     if (state.view === 'youtube') document.querySelector('#panel').innerHTML = youtubeView();
     if (state.view === 'home') addHomeShortcut();
@@ -393,6 +408,7 @@
     addWorkspaceTools();
     document.querySelectorAll('.home-quickgrid [data-game-link]').forEach(item => item.remove());
     installArcadeBottomNav();
+    installHolographicBottomNav();
     installNotificationBottomNav();
     installYouTubeBottomNav();
     updateBottomNav();
@@ -514,6 +530,8 @@
   }).observe(document.body, { childList: true, subtree: true });
 
   window.addEventListener('click', event => {
+    const hudLink = event.target.closest('[data-feature="holographic"]');
+    if (hudLink) navigate('holographic');
     const homeLink = event.target.closest('[data-feature="ringtones"]');
     if (homeLink) navigate('ringtones');
     const arcadeLink = event.target.closest('[data-feature="arcade"]');
@@ -591,7 +609,7 @@
   function arcadeView() {
     const games = [['aurora-dash','AURORA DASH','🌌','Ride the light stream and weave through collapsing star gates.','Reflex · endless runner','cyan'],['void-miner','VOID MINER','⛏','Harvest crystal worlds while dodging gravity wells in the deep dark.','Aim · arcade shooter','violet'],['quantum-orbit','QUANTUM ORBIT','◉','Protect the last living planet from a swarm of rogue particles.','Orbit · survival','amber'],['neon-memory','NEON MEMORY','✦','Decode the alien signal by repeating an ever growing colour sequence.','Focus · memory puzzle','pink']];
     const cards=games.map(([id,title,icon,copy,meta,color])=>'<a class="outerworld-game '+color+'" href="./games/'+id+'.html"><span class="outerworld-icon">'+icon+'</span><span class="outerworld-copy"><strong>'+title+'</strong><small>'+copy+'</small><em>'+meta+'</em></span><span class="outerworld-launch">PLAY <b>↗</b></span></a>').join('');
-    return '<div class="pagehead"><div><div class="eyebrow">LOCAL PLAY · OUTERWORLD ARCADE</div><h1>Cyber Arcade</h1><p>Four original games with different worlds, colours, and challenges. Scores stay on this device and each game works offline after it loads.</p></div></div><a class="hud-portal" href="./games/starship-holographic-hud.html"><span class="hud-portal-mark">✦</span><span><small>UEF HYPERION · SECTOR 7G</small><strong>Open Starship Holographic HUD</strong><em>Interactive telemetry dashboard · amber and cyan command display</em></span><b>ENTER ↗</b></a><section class="outerworld-panel"><div class="outerworld-heading"><div><span class="tag">FOUR WORLDS · ONE PORTAL</span><h2>Choose your reality</h2></div><span class="outerworld-orb">✦</span></div><div class="outerworld-grid">'+cards+'</div></section><section class="card sfn-arcade-card"><div class="cardhead"><h2>NEON NEXUS · Twin-System</h2><span class="tag">OFFLINE READY</span></div><iframe id="sfnArcadeFrame" class="sfn-arcade-frame" title="Cyber Arcade: Cyber Serpent and Void Interceptor" src="./games/cyber-arcade-twin-system.html" sandbox="allow-scripts" allow="autoplay; gamepad" loading="lazy"></iframe></section>';
+    return '<div class="pagehead"><div><div class="eyebrow">LOCAL PLAY · OUTERWORLD ARCADE</div><h1>Cyber Arcade</h1><p>Four original games with different worlds, colours, and challenges. Scores stay on this device and each game works offline after it loads.</p></div></div><button type="button" class="hud-portal" data-feature="holographic"><span class="hud-portal-mark">✦</span><span><small>UEF HYPERION · SECTOR 7G</small><strong>Open Starship Holographic HUD</strong><em>Interactive telemetry dashboard · amber and cyan command display</em></span><b>ENTER ↗</b></button><section class="outerworld-panel"><div class="outerworld-heading"><div><span class="tag">FOUR WORLDS · ONE PORTAL</span><h2>Choose your reality</h2></div><span class="outerworld-orb">✦</span></div><div class="outerworld-grid">'+cards+'</div></section><section class="card sfn-arcade-card"><div class="cardhead"><h2>NEON NEXUS · Twin-System</h2><span class="tag">OFFLINE READY</span></div><iframe id="sfnArcadeFrame" class="sfn-arcade-frame" title="Cyber Arcade: Cyber Serpent and Void Interceptor" src="./games/cyber-arcade-twin-system.html" sandbox="allow-scripts" allow="autoplay; gamepad" loading="lazy"></iframe></section>';
   }
 
   function stopScanner() {
@@ -737,7 +755,8 @@
   extraStyle.textContent='.pdfscan-layout{display:grid;grid-template-columns:minmax(0,1.1fr) minmax(280px,.9fr);gap:14px}.pdfscan-video-wrap{position:relative;min-height:300px;display:grid;place-items:center;overflow:hidden;border:1px solid var(--line);border-radius:12px;background:#02090a}.pdfscan-video-wrap video{display:none;width:100%;max-height:65vh;object-fit:contain}.pdfscan-placeholder{padding:35px 20px;text-align:center;color:var(--muted);font-size:13px}.pdfscan-controls{margin-top:12px}.pdfscan-upload{position:relative;overflow:hidden}.pdfscan-upload input{position:absolute;inset:0;width:100%;height:100%;opacity:0;cursor:pointer}.pdfscan-pages{display:grid;gap:8px;max-height:55vh;overflow:auto}.pdfscan-page{display:flex;align-items:center;gap:10px;min-width:0;padding:8px;border:1px solid var(--line);border-radius:11px;background:var(--panel)}.pdfscan-page img{width:54px;height:68px;object-fit:cover;border-radius:5px;background:white}.pdfscan-page-info{min-width:0;flex:1}.pdfscan-page-info strong,.pdfscan-page-info small{display:block}.pdfscan-page-info small{margin-top:4px;color:var(--muted);font-size:11px}.pdfscan-page-actions{display:flex;gap:4px}.pdfscan-save{margin-top:14px;padding-top:12px;border-top:1px solid var(--line)}.ringtone-picks{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:12px;align-items:end}.ringtone-picks select{width:100%;min-height:44px;background:var(--panel);color:var(--text);border:1px solid var(--line);border-radius:10px;padding:8px}.ringtone-group-title{display:flex;justify-content:space-between;align-items:center;margin:22px 0 10px;font-size:18px}.ringtone-group-title span{font:11px var(--mono);color:var(--muted)}.ringtone-list{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px}.ringtone-card{display:grid;grid-template-columns:38px minmax(0,1fr);gap:10px;padding:13px;border:1px solid var(--line);border-radius:14px;background:var(--panel);min-width:0}.ringtone-icon{width:38px;height:38px;border:1px solid #397660;border-radius:12px;display:grid;place-items:center;color:var(--mint);font-size:18px}.ringtone-copy h3{margin:7px 0 3px;font-size:15px}.ringtone-copy p{margin:0;color:var(--muted);font-size:11px}.ringtone-actions{grid-column:1/-1;display:flex;justify-content:flex-end;gap:8px}.pdfscan-page-actions .topicon{width:32px;height:32px}.sfn-nav-item[data-page="pdfscan"]{color:var(--mint)}@media(max-width:760px){.pdfscan-layout{grid-template-columns:1fr}.pdfscan-video-wrap{min-height:230px}.ringtone-list{grid-template-columns:1fr}.ringtone-picks{grid-template-columns:1fr}.ringtone-card{grid-template-columns:34px minmax(0,1fr)}.ringtone-icon{width:34px;height:34px}.ringtone-actions{justify-content:stretch}.ringtone-actions .btn{flex:1}.pdfscan-page-actions{gap:2px}.pdfscan-page-actions .topicon{width:30px;height:30px}}@media(max-width:380px){.pdfscan-controls .btn,.pdfscan-upload{font-size:11px;padding:8px}.pdfscan-page img{width:44px;height:58px}.pdfscan-page-actions .topicon{width:27px;height:28px}}';
   document.head.append(extraStyle);
   const arcadeStyle = document.createElement('style');
-  arcadeStyle.textContent = '.sfn-arcade-card{overflow:hidden;padding:0}.sfn-arcade-card>.cardhead{padding:14px 16px}.sfn-arcade-frame{display:block;width:100%;height:clamp(360px,calc(100dvh - 245px),880px);border:0;background:#05070d;border-radius:0 0 14px 14px}.sfn-nav-item[data-page="arcade"]{color:#8be9ff}.hud-portal{display:flex;align-items:center;gap:14px;margin:-5px 0 16px;padding:15px 18px;border:1px solid #38f2ff88;border-radius:17px;text-decoration:none;color:#e0f7fa;background:radial-gradient(circle at 10% 50%,#38f2ff22,transparent 40%),linear-gradient(105deg,#061a2a,#15152b 65%,#2c180d);box-shadow:0 0 28px #38f2ff20,inset 0 0 18px #38f2ff0d;transition:transform .2s,box-shadow .2s}.hud-portal:hover{transform:translateY(-2px);box-shadow:0 0 34px #38f2ff42,inset 0 0 20px #38f2ff14}.hud-portal-mark{display:grid;place-items:center;flex:0 0 48px;height:48px;border:1px solid #38f2ff99;border-radius:14px;color:#7df9ff;font-size:26px;text-shadow:0 0 14px #38f2ff;box-shadow:inset 0 0 14px #38f2ff33}.hud-portal>span:nth-child(2){display:grid;gap:4px;min-width:0}.hud-portal small{font:10px ui-monospace,monospace;letter-spacing:.12em;color:#ffbe55}.hud-portal strong{font:700 15px system-ui;letter-spacing:.03em}.hud-portal em{font:12px system-ui;color:#a7becb;font-style:normal}.hud-portal>b{margin-left:auto;color:#7df9ff;font:700 10px ui-monospace,monospace;white-space:nowrap}.outerworld-panel{margin:0 0 16px;padding:18px;border:1px solid #54eaff55;border-radius:22px;background:radial-gradient(circle at 90% 0,#3b1b7355,transparent 44%),linear-gradient(145deg,#071f38,#0b1025 55%,#1d0929);box-shadow:0 0 35px #4edfff12,inset 0 1px #ffffff18}.outerworld-heading{display:flex;justify-content:space-between;align-items:center;margin-bottom:15px}.outerworld-heading h2{margin:8px 0 0;font-size:23px}.outerworld-orb{display:grid;place-items:center;width:48px;height:48px;border-radius:50%;color:#fff;background:linear-gradient(135deg,#5df6ff,#b88cff);box-shadow:0 0 25px #9e8dff99;font-size:25px}.outerworld-grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:11px}.outerworld-game{position:relative;display:flex;align-items:center;gap:12px;min-height:122px;padding:14px;border:1px solid #ffffff22;border-radius:17px;color:#effaff;text-decoration:none;overflow:hidden;background:#ffffff09;transition:transform .2s,border-color .2s,box-shadow .2s}.outerworld-game:hover{transform:translateY(-3px);border-color:var(--accent);box-shadow:0 0 25px color-mix(in srgb,var(--accent),transparent 70%)}.outerworld-game:before{content:"";position:absolute;inset:-50%;background:radial-gradient(circle at 30% 30%,color-mix(in srgb,var(--accent),transparent 72%),transparent 32%);pointer-events:none}.outerworld-icon{position:relative;display:grid;place-items:center;width:49px;height:49px;flex:0 0 49px;border-radius:15px;font-size:27px;background:#0006;border:1px solid var(--accent);box-shadow:0 0 17px color-mix(in srgb,var(--accent),transparent 55%)}.outerworld-copy{position:relative;display:grid;gap:5px;min-width:0}.outerworld-copy strong{letter-spacing:.05em;font-size:14px}.outerworld-copy small{color:#bfd3df;font-size:12px;line-height:1.35}.outerworld-copy em{font-style:normal;color:var(--accent);font:10px ui-monospace,monospace;letter-spacing:.08em;text-transform:uppercase}.outerworld-launch{position:absolute;right:12px;bottom:10px;color:var(--accent);font:10px ui-monospace,monospace}.outerworld-launch b{font-size:15px}@media(max-width:650px){.hud-portal{align-items:flex-start;padding:13px;gap:10px}.hud-portal-mark{flex-basis:40px;height:40px}.hud-portal em{font-size:11px}.hud-portal>b{font-size:9px}.outerworld-grid{grid-template-columns:1fr}.outerworld-game{min-height:105px}.outerworld-heading h2{font-size:20px}}';
+  arcadeStyle.textContent = '.sfn-arcade-card{overflow:hidden;padding:0}.sfn-arcade-card>.cardhead{padding:14px 16px}.sfn-arcade-frame{display:block;width:100%;height:clamp(360px,calc(100dvh - 245px),880px);border:0;background:#05070d;border-radius:0 0 14px 14px}.sfn-nav-item[data-page="arcade"]{color:#8be9ff}.hud-portal{width:100%;text-align:left;cursor:pointer;font:inherit;display:flex;align-items:center;gap:14px;margin:-5px 0 16px;padding:15px 18px;border:1px solid #38f2ff88;border-radius:17px;text-decoration:none;color:#e0f7fa;background:radial-gradient(circle at 10% 50%,#38f2ff22,transparent 40%),linear-gradient(105deg,#061a2a,#15152b 65%,#2c180d);box-shadow:0 0 28px #38f2ff20,inset 0 0 18px #38f2ff0d;transition:transform .2s,box-shadow .2s}.hud-portal:hover{transform:translateY(-2px);box-shadow:0 0 34px #38f2ff42,inset 0 0 20px #38f2ff14}.hud-portal-mark{display:grid;place-items:center;flex:0 0 48px;height:48px;border:1px solid #38f2ff99;border-radius:14px;color:#7df9ff;font-size:26px;text-shadow:0 0 14px #38f2ff;box-shadow:inset 0 0 14px #38f2ff33}.hud-portal>span:nth-child(2){display:grid;gap:4px;min-width:0}.hud-portal small{font:10px ui-monospace,monospace;letter-spacing:.12em;color:#ffbe55}.hud-portal strong{font:700 15px system-ui;letter-spacing:.03em}.hud-portal em{font:12px system-ui;color:#a7becb;font-style:normal}.hud-portal>b{margin-left:auto;color:#7df9ff;font:700 10px ui-monospace,monospace;white-space:nowrap}.outerworld-panel{margin:0 0 16px;padding:18px;border:1px solid #54eaff55;border-radius:22px;background:radial-gradient(circle at 90% 0,#3b1b7355,transparent 44%),linear-gradient(145deg,#071f38,#0b1025 55%,#1d0929);box-shadow:0 0 35px #4edfff12,inset 0 1px #ffffff18}.outerworld-heading{display:flex;justify-content:space-between;align-items:center;margin-bottom:15px}.outerworld-heading h2{margin:8px 0 0;font-size:23px}.outerworld-orb{display:grid;place-items:center;width:48px;height:48px;border-radius:50%;color:#fff;background:linear-gradient(135deg,#5df6ff,#b88cff);box-shadow:0 0 25px #9e8dff99;font-size:25px}.outerworld-grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:11px}.outerworld-game{position:relative;display:flex;align-items:center;gap:12px;min-height:122px;padding:14px;border:1px solid #ffffff22;border-radius:17px;color:#effaff;text-decoration:none;overflow:hidden;background:#ffffff09;transition:transform .2s,border-color .2s,box-shadow .2s}.outerworld-game:hover{transform:translateY(-3px);border-color:var(--accent);box-shadow:0 0 25px color-mix(in srgb,var(--accent),transparent 70%)}.outerworld-game:before{content:"";position:absolute;inset:-50%;background:radial-gradient(circle at 30% 30%,color-mix(in srgb,var(--accent),transparent 72%),transparent 32%);pointer-events:none}.outerworld-icon{position:relative;display:grid;place-items:center;width:49px;height:49px;flex:0 0 49px;border-radius:15px;font-size:27px;background:#0006;border:1px solid var(--accent);box-shadow:0 0 17px color-mix(in srgb,var(--accent),transparent 55%)}.outerworld-copy{position:relative;display:grid;gap:5px;min-width:0}.outerworld-copy strong{letter-spacing:.05em;font-size:14px}.outerworld-copy small{color:#bfd3df;font-size:12px;line-height:1.35}.outerworld-copy em{font-style:normal;color:var(--accent);font:10px ui-monospace,monospace;letter-spacing:.08em;text-transform:uppercase}.outerworld-launch{position:absolute;right:12px;bottom:10px;color:var(--accent);font:10px ui-monospace,monospace}.outerworld-launch b{font-size:15px}@media(max-width:650px){.hud-portal{align-items:flex-start;padding:13px;gap:10px}.hud-portal-mark{flex-basis:40px;height:40px}.hud-portal em{font-size:11px}.hud-portal>b{font-size:9px}.outerworld-grid{grid-template-columns:1fr}.outerworld-game{min-height:105px}.outerworld-heading h2{font-size:20px}}';
+  arcadeStyle.textContent += '.sfn-holographic-view{position:fixed;inset:0;z-index:30;background:#020609}.sfn-holographic-view iframe{display:block;width:100%;height:100dvh;border:0;background:#020609}.sfn-nav-item[data-page="holographic"]{color:#7ef8ff}';
   document.head.append(arcadeStyle);
 })();
 
